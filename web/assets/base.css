@@ -1,0 +1,22 @@
+:root {
+    --font-family-base: 'Inter', system-ui, sans-serif;
+    --bg-core: #050505;
+    --bg-panel: #0a0a0a;
+    --brand-color: #1ea096; /* New Default Teal */
+    --brand-color-dim: rgba(30, 160, 150, 0.1);
+    --brand-color-glow: rgba(30, 160, 150, 0.4);
+    --brand-bg-gradient: rgba(30, 160, 150, 0.15);
+    --text-head: #ffffff;
+    --text-body: #b0b0b0;
+    --text-dim: #666666;
+    --border-color: #333333;
+
+    --dock-bg: rgba(20, 20, 20, 0.6);
+    --dock-border: rgba(255, 255, 255, 0.1);
+    --dock-blur: 20px;
+
+    --font-size-base: 12px;
+
+    --bg-input: #050505;
+    --error-color: #ff4444;
+}
