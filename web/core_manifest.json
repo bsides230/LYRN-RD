@@ -34,5 +34,13 @@
     "icon": "extension",
     "file": "modules/Wizard.html",
     "core": true
+  },
+  {
+    "id": "mod_lyrn",
+    "name": "LYRN AI",
+    "icon": "smart_toy",
+    "file": "modules/mod_lyrn/apps/Chat Interface.html",
+    "core": true,
+    "overlay": "modules/mod_lyrn/dock.json"
   }
 ]
