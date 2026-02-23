@@ -1,0 +1,47 @@
+{
+  "id": "lyrn_dock",
+  "apps": [
+    { 
+      "id": "lyrn_chat", 
+      "name": "Chat", 
+      "icon": "chat", 
+      "file": "modules/lyrn/Chat Interface.html" 
+    },
+    { 
+      "id": "lyrn_controller", 
+      "name": "Controller", 
+      "icon": "tune", 
+      "file": "modules/lyrn/ModelController.html" 
+    },
+    { 
+      "id": "lyrn_models", 
+      "name": "Models", 
+      "icon": "inventory_2", 
+      "file": "modules/lyrn/ModelManager.html" 
+    },
+    { 
+      "id": "lyrn_jobs", 
+      "name": "Jobs", 
+      "icon": "work", 
+      "file": "modules/lyrn/Job Manager.html" 
+    },
+    { 
+      "id": "lyrn_builder", 
+      "name": "Builder", 
+      "icon": "build", 
+      "file": "modules/lyrn/Snapshot Builder.html" 
+    },
+    { 
+      "id": "lyrn_logs", 
+      "name": "Logs", 
+      "icon": "terminal", 
+      "file": "modules/lyrn/LogViewer.html" 
+    },
+    { 
+      "id": "lyrn_status", 
+      "name": "Status", 
+      "icon": "monitor_heart", 
+      "file": "modules/lyrn/ServerStatus.html" 
+    }
+  ]
+}

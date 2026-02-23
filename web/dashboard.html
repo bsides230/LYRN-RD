@@ -992,6 +992,11 @@
             customColors: ['#333333', '#333333', '#333333', '#333333']
         };
 
+        // Overlay State
+        let overlayMode = false;
+        let overlayItems = [];
+        let overlayBackCallback = null;
+
         let zIndexCounter = 100;
         // Map: modId -> Array of { id: windowId, title: string }
         let runningInstances = {};
@@ -1211,31 +1216,58 @@
             const container = document.getElementById('dock-content');
             const modContainer = document.getElementById('module-list-container');
             container.innerHTML = '';
-            modContainer.innerHTML = '';
+            
+            // Only update settings list if NOT in overlay mode to avoid jitter
+            if (!overlayMode) {
+                modContainer.innerHTML = '';
+                // 1. Module List (Settings) - Render from Registry (Fixed Order)
+                MODULE_REGISTRY.forEach(mod => {
+                    const isActive = appSettings.activeModules.includes(mod.id);
+                    const row = document.createElement('div');
+                    row.className = 'settings-row';
+                    row.innerHTML = `<span>${mod.name}</span><label class="toggle-switch"><input type="checkbox" ${isActive ? 'checked' : ''} onchange="toggleModuleActive('${mod.id}', this.checked)"><span class="toggle-slider"></span></label>`;
+                    modContainer.appendChild(row);
+                });
+            }
 
-            // 1. Module List (Settings) - Render from Registry (Fixed Order)
-            MODULE_REGISTRY.forEach(mod => {
-                const isActive = appSettings.activeModules.includes(mod.id);
-                const row = document.createElement('div');
-                row.className = 'settings-row';
-                row.innerHTML = `<span>${mod.name}</span><label class="toggle-switch"><input type="checkbox" ${isActive ? 'checked' : ''} onchange="toggleModuleActive('${mod.id}', this.checked)"><span class="toggle-slider"></span></label>`;
-                modContainer.appendChild(row);
-            });
+            // Determine Items to Render
+            let itemsToRender = [];
+            
+            if (overlayMode) {
+                // Add Back Button
+                const backBtn = document.createElement('button');
+                backBtn.className = 'dock-btn';
+                backBtn.style.color = 'var(--brand-color)';
+                backBtn.innerHTML = '<span class="material-symbols-outlined">arrow_back</span>';
+                backBtn.onclick = (e) => { e.stopPropagation(); exitOverlayMode(); };
+                backBtn.title = "Back to Main Dock";
+                container.appendChild(backBtn);
+                
+                // Add Separator
+                const sep = document.createElement('div');
+                sep.style.width = '20px'; sep.style.height = '1px'; sep.style.background = 'var(--border-color)'; sep.style.margin = '4px 0';
+                container.appendChild(sep);
 
-            // 2. Dock Icons - Render from ActiveModules (Dynamic Order)
-            appSettings.activeModules.forEach(modId => {
-                const mod = MODULE_REGISTRY.find(m => m.id === modId);
-                if (!mod) return; // Skip if ID invalid
+                itemsToRender = overlayItems;
+            } else {
+                // Map active IDs to Registry Objects
+                itemsToRender = appSettings.activeModules
+                    .map(id => MODULE_REGISTRY.find(m => m.id === id))
+                    .filter(m => m !== undefined);
+            }
 
+            // 2. Dock Icons
+            itemsToRender.forEach(mod => {
                 const btn = document.createElement('button');
                 btn.className = 'dock-btn';
-                if(isEditMode) btn.classList.add('wiggle');
+                if(isEditMode && !overlayMode) btn.classList.add('wiggle');
 
+                // For overlay items, ensure ID uniqueness if needed, or use mod.id
                 btn.id = 'btn_' + mod.id;
                 btn.innerHTML = `<span class="material-symbols-outlined">${mod.icon}</span><div class="active-dot"></div>`;
 
                 btn.onmouseenter = () => {
-                    if(isEditMode) return;
+                    if(isEditMode && !overlayMode) return;
                     clearTimeout(tooltipTimer);
                     tooltipTimer = setTimeout(() => showTooltip(mod.name, btn), 2000);
                 };
@@ -1253,7 +1285,7 @@
                     e.preventDefault();
                     clearTimeout(tooltipTimer);
                     hideTooltip();
-                    if(isEditMode) {
+                    if(isEditMode && !overlayMode) {
                         openEditPopup(e, mod);
                     } else {
                         handleDockClick(mod, btn);
@@ -1262,51 +1294,53 @@
                 container.appendChild(btn);
             });
 
-            // 3. Settings Button
-            const settingsBtn = document.createElement('button');
-            settingsBtn.className = 'dock-btn';
-            settingsBtn.innerHTML = '<span class="material-symbols-outlined">settings</span>';
-            settingsBtn.id = 'btn_settings';
+            // 3. Settings Button (Only on Main Dock)
+            if (!overlayMode) {
+                const settingsBtn = document.createElement('button');
+                settingsBtn.className = 'dock-btn';
+                settingsBtn.innerHTML = '<span class="material-symbols-outlined">settings</span>';
+                settingsBtn.id = 'btn_settings';
 
-            if(isEditMode) {
-                 settingsBtn.style.opacity = '0.3';
-                 settingsBtn.style.pointerEvents = 'none';
-            }
-
-            settingsBtn.onclick = (e) => {
-                e.stopPropagation();
-                if(isEditMode) return;
-                const popup = document.getElementById('settings-popup');
-                if(popup.classList.contains('show')) {
-                    popup.classList.remove('show');
-                    return;
+                if(isEditMode) {
+                     settingsBtn.style.opacity = '0.3';
+                     settingsBtn.style.pointerEvents = 'none';
                 }
 
-                showSettingsPage('main'); // Reset to main
+                settingsBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    if(isEditMode) return;
+                    const popup = document.getElementById('settings-popup');
+                    if(popup.classList.contains('show')) {
+                        popup.classList.remove('show');
+                        return;
+                    }
 
-                const dockRect = document.getElementById('floating-dock').getBoundingClientRect();
-                // Estimate height or use fixed
-                const pHeight = 450;
-                const pWidth = 260;
+                    showSettingsPage('main'); // Reset to main
 
-                let leftPos = dockRect.left - pWidth - 15;
-                if(leftPos < 10) leftPos = dockRect.right + 15;
+                    const dockRect = document.getElementById('floating-dock').getBoundingClientRect();
+                    // Estimate height or use fixed
+                    const pHeight = 450;
+                    const pWidth = 260;
 
-                // Vertical positioning smarts
-                let topPos = dockRect.bottom - pHeight;
-                // If near top, align top
-                if (dockRect.top < pHeight) topPos = dockRect.top;
+                    let leftPos = dockRect.left - pWidth - 15;
+                    if(leftPos < 10) leftPos = dockRect.right + 15;
 
-                // Clamp
-                if (topPos + pHeight > window.innerHeight) topPos = window.innerHeight - pHeight - 20;
-                if (topPos < 10) topPos = 10;
+                    // Vertical positioning smarts
+                    let topPos = dockRect.bottom - pHeight;
+                    // If near top, align top
+                    if (dockRect.top < pHeight) topPos = dockRect.top;
 
-                popup.style.top = topPos + 'px';
-                popup.style.left = leftPos + 'px';
+                    // Clamp
+                    if (topPos + pHeight > window.innerHeight) topPos = window.innerHeight - pHeight - 20;
+                    if (topPos < 10) topPos = 10;
 
-                popup.classList.add('show');
-            };
-            container.appendChild(settingsBtn);
+                    popup.style.top = topPos + 'px';
+                    popup.style.left = leftPos + 'px';
+
+                    popup.classList.add('show');
+                };
+                container.appendChild(settingsBtn);
+            }
 
             updateDockIndicators();
         }
@@ -1521,10 +1555,54 @@
            HELPERS
            ========================================= */
 
+        async function enterOverlayMode(configPath) {
+            try {
+                // If configPath is relative to web root, ensure no leading slash issues if needed.
+                // Assuming configPath is like "data/docks/lyrn_dock.json"
+                const res = await fetch(configPath);
+                if (!res.ok) throw new Error("Failed to load dock config");
+                const data = await res.json();
+                
+                overlayItems = data.apps || [];
+                overlayMode = true;
+                
+                // Animate transition (Collapse -> Expand with new items)
+                const dock = document.getElementById('floating-dock');
+                dock.classList.add('dock-collapsed');
+                
+                setTimeout(() => {
+                    renderDock();
+                    dock.classList.remove('dock-collapsed');
+                }, 300); // Match CSS transition
+                
+            } catch(e) {
+                console.error("Overlay Error:", e);
+                alert("Failed to load module tools: " + e.message);
+            }
+        }
+
+        function exitOverlayMode() {
+            const dock = document.getElementById('floating-dock');
+            dock.classList.add('dock-collapsed');
+            
+            setTimeout(() => {
+                overlayMode = false;
+                overlayItems = [];
+                renderDock();
+                dock.classList.remove('dock-collapsed');
+            }, 300);
+        }
+
         function handleDockClick(mod, btn) {
             try {
                 if(!mod) {
                     console.error("handleDockClick: Module is undefined");
+                    return;
+                }
+
+                // Check for Overlay
+                if (mod.dock_overlay) {
+                    enterOverlayMode(mod.dock_overlay);
                     return;
                 }
 
@@ -2615,6 +2693,7 @@
                      name: m.name,
                      icon: m.icon || 'extension',
                      file: `/modules/${m.id}/index.html`, // Standard convention
+                     dock_overlay: m.dock_overlay, // Pass through dock overlay config
                      isExternal: true
                  }));
 

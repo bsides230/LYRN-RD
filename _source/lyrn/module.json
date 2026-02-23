@@ -1,0 +1,8 @@
+{
+  "id": "lyrn",
+  "name": "LYRN-AI",
+  "version": "5.0",
+  "icon": "psychology",
+  "description": "Local AI Operating System",
+  "dock_overlay": "data/docks/lyrn_dock.json"
+}
