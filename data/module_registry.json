@@ -39,6 +39,14 @@
       "version": "1.0.0",
       "enabled": true,
       "path": "modules/mod_vlc"
+    },
+    {
+      "id": "lyrn",
+      "name": "LYRN AI",
+      "icon": "\ud83e\udde0",
+      "version": "5.0.0",
+      "enabled": true,
+      "path": "modules/lyrn"
     }
   ]
 }

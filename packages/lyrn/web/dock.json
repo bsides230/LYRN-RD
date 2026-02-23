@@ -1,0 +1,9 @@
+[
+  { "id": "mod_chat", "file": "modules/Chat Interface.html", "name": "Chat", "icon": "💬" },
+  { "id": "mod_builder", "file": "modules/Snapshot Builder.html", "name": "Snapshot Builder", "icon": "🛠️" },
+  { "id": "mod_models", "file": "modules/ModelController.html", "name": "Model Controller", "icon": "🧠" },
+  { "id": "mod_model_manager", "file": "modules/ModelManager.html", "name": "Model Manager", "icon": "📦" },
+  { "id": "mod_job_manager", "file": "modules/Job Manager.html", "name": "Job Automation", "icon": "🤖" },
+  { "id": "mod_logs", "file": "modules/LogViewer.html", "name": "System Logs", "icon": "📜" },
+  { "id": "mod_server_status", "file": "modules/ServerStatus.html", "name": "System Status", "icon": "📊" }
+]

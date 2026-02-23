@@ -351,22 +351,22 @@
         }
         #dock-tooltip.show { opacity: 1; }
 
-        /* LYRN OVERLAY MODE */
-        #floating-dock.lyrn-overlay-mode {
+        /* DOCK OVERLAY MODE */
+        #floating-dock.dock-overlay-mode {
             z-index: 21000 !important; /* Above everything */
         }
 
-        #floating-dock.lyrn-overlay-mode #dock-handle {
+        #floating-dock.dock-overlay-mode #dock-handle {
             background: #ff4444 !important; /* Red Pill */
             border-color: #ff0000 !important;
             box-shadow: 0 0 15px rgba(255, 68, 68, 0.6) !important;
         }
 
-        #floating-dock.lyrn-overlay-mode .handle-bar {
+        #floating-dock.dock-overlay-mode .handle-bar {
             display: none !important; /* Hide LED bar */
         }
 
-        #floating-dock.lyrn-overlay-mode #dock-handle::after {
+        #floating-dock.dock-overlay-mode #dock-handle::after {
             content: '✕';
             color: white;
             font-size: 16px;
@@ -374,7 +374,7 @@
             font-family: 'JetBrains Mono', monospace;
         }
 
-        #floating-dock.lyrn-overlay-mode #dock-content {
+        #floating-dock.dock-overlay-mode #dock-content {
             border-color: #ff4444;
             box-shadow: 0 10px 40px rgba(255, 68, 68, 0.3);
         }
@@ -1005,15 +1005,6 @@
         const APP_CONFIG = { name: 'RemoDash', settingsKey: 'lyrn-settings', defaultBrandColor: '#1ea096' };
         let CORE_MODULES = [];
         let MODULE_REGISTRY = [];
-        const LYRN_MODULE_REGISTRY = [
-            { id: "mod_chat", file: "modules/lyrn/modules/Chat Interface.html", name: "Chat", icon: "💬" },
-            { id: "mod_builder", file: "modules/lyrn/modules/Snapshot Builder.html", name: "Snapshot Builder", icon: "🛠️" },
-            { id: "mod_models", file: "modules/lyrn/modules/ModelController.html", name: "Model Controller", icon: "🧠" },
-            { id: "mod_model_manager", file: "modules/lyrn/modules/ModelManager.html", name: "Model Manager", icon: "📦" },
-            { id: "mod_job_manager", file: "modules/lyrn/modules/Job Manager.html", name: "Job Automation", icon: "🤖" },
-            { id: "mod_logs", file: "modules/lyrn/modules/LogViewer.html", name: "System Logs", icon: "📜" },
-            { id: "mod_server_status", file: "modules/lyrn/modules/ServerStatus.html", name: "System Status", icon: "📊" },
-        ];
         let THEME_PRESETS = {};
 
         let appSettings = {
@@ -1213,37 +1204,45 @@
         }
 
         /* =========================================
-           LYRN OVERLAY MODE
+           DOCK OVERLAY MODE
            ========================================= */
-        function enterLyrnOverlayMode() {
+        function enterDockOverlayMode(items, parentMod) {
             const dock = document.getElementById('floating-dock');
             const container = document.getElementById('dock-content');
             const handle = document.getElementById('dock-handle');
 
-            dock.classList.add('lyrn-overlay-mode');
+            dock.classList.add('dock-overlay-mode');
             dock.classList.remove('dock-collapsed'); // Ensure open
 
             // Clear & Populate
             container.innerHTML = '';
 
-            LYRN_MODULE_REGISTRY.forEach(mod => {
+            items.forEach(item => {
                 const btn = document.createElement('button');
                 btn.className = 'dock-btn';
-                btn.innerHTML = `<span>${mod.icon}</span>`;
-                btn.title = mod.name;
+                btn.id = 'btn_' + item.id; // Allow indicator tracking
+                btn.innerHTML = `<span>${item.icon}</span><div class="active-dot"></div>`;
+                btn.title = item.name;
+
+                // Construct full file path relative to module if not absolute
+                let itemMod = { ...item };
+                if (!itemMod.file.startsWith('/') && !itemMod.file.startsWith('http')) {
+                    itemMod.file = `/modules/${parentMod.id}/${item.file}`;
+                }
 
                 // Add click handler
                 btn.onclick = (e) => {
                     e.stopPropagation();
-                    handleDockClick(mod, btn);
+                    handleDockClick(itemMod, btn);
                 };
                 container.appendChild(btn);
             });
+            updateDockIndicators();
         }
 
-        function exitLyrnOverlayMode() {
+        function exitDockOverlayMode() {
             const dock = document.getElementById('floating-dock');
-            dock.classList.remove('lyrn-overlay-mode');
+            dock.classList.remove('dock-overlay-mode');
             renderDock(); // Re-render main dock
         }
 
@@ -1511,8 +1510,8 @@
                     saveSettings();
                 } else {
                     // It was a click, not a drag
-                    if (dock.classList.contains('lyrn-overlay-mode')) {
-                        exitLyrnOverlayMode();
+                    if (dock.classList.contains('dock-overlay-mode')) {
+                        exitDockOverlayMode();
                     } else {
                         dock.classList.toggle('dock-collapsed');
                     }
@@ -1597,17 +1596,31 @@
            HELPERS
            ========================================= */
 
-        function handleDockClick(mod, btn) {
+        async function handleDockClick(mod, btn) {
             try {
                 if(!mod) {
                     console.error("handleDockClick: Module is undefined");
                     return;
                 }
 
-                // --- LYRN OVERLAY MODE ---
-                if(mod.id === 'lyrn' || mod.id === 'mod_lyrn') {
-                    enterLyrnOverlayMode();
-                    return;
+                // --- CHECK FOR DOCK OVERLAY ---
+                // Only check if we are NOT already in overlay mode (prevent recursion)
+                // Or maybe we want nested overlays? For now, assume top level.
+                const dock = document.getElementById('floating-dock');
+                if (!dock.classList.contains('dock-overlay-mode')) {
+                    try {
+                        // Optimistically fetch dock.json
+                        const res = await fetch(`/modules/${mod.id}/dock.json`);
+                        if (res.ok) {
+                            const items = await res.json();
+                            if (Array.isArray(items) && items.length > 0) {
+                                enterDockOverlayMode(items, mod);
+                                return;
+                            }
+                        }
+                    } catch(e) {
+                        // Ignore error, proceed to launch app
+                    }
                 }
 
                 const instanceId = 'win_' + mod.id;
