@@ -325,7 +325,7 @@
        GLOBAL STATE
        ========================================= */
     let CONFIG = {
-        apiUrl: "http://localhost:8000/api/chat"
+        apiUrl: "/api/modules/mod_lyrn/chat"
     };
 
     let isProcessing = false;
@@ -399,7 +399,7 @@
             if (event.data.type === 'CORE_URL_CHANGE') {
                 // Remove trailing slash if present then append endpoint
                 const base = event.data.url.replace(/\/$/, "");
-                CONFIG.apiUrl = base + '/api/chat';
+                CONFIG.apiUrl = '/api/modules/mod_lyrn/chat';
                 updateStatusDisplay();
             }
         });
@@ -445,7 +445,7 @@
         if(!authToken) return;
         try {
             // Also load settings to apply "hide-thinking" if needed
-            const base = CONFIG.apiUrl.replace('/api/chat', '');
+            const base = '/api/modules/mod_lyrn';
             try {
                 const confRes = await fetch(base + '/api/config', {
                     headers: authToken ? { 'X-Token': authToken } : {}
@@ -515,7 +515,7 @@
     async function openSettings() {
         // Fetch current settings
         try {
-            const base = CONFIG.apiUrl.replace('/api/chat', ''); // Get base URL
+            const base = '/api/modules/mod_lyrn'; // Get base URL
             const res = await fetch(base + '/api/config', {
                 headers: authToken ? { 'X-Token': authToken } : {}
             });
@@ -547,7 +547,7 @@
 
     async function saveSettings() {
         try {
-            const base = CONFIG.apiUrl.replace('/api/chat', '');
+            const base = '/api/modules/mod_lyrn';
 
             // First get existing settings so we don't overwrite other things
             const getRes = await fetch(base + '/api/config', {
@@ -705,7 +705,7 @@
 
     async function stopGeneration() {
         try {
-            const base = CONFIG.apiUrl.replace('/api/chat', '');
+            const base = '/api/modules/mod_lyrn';
             await fetch(base + '/api/chat/stop', {
                 method: 'POST',
                 headers: authToken ? { 'X-Token': authToken } : {}
@@ -801,7 +801,7 @@
     async function deleteMessage(filename) {
         if(!confirm("Delete this message pair?")) return;
         try {
-            const base = CONFIG.apiUrl.replace('/api/chat', '');
+            const base = '/api/modules/mod_lyrn';
             const res = await fetch(base + `/api/chat/${filename}`, {
                 method: 'DELETE',
                 headers: authToken ? { 'X-Token': authToken } : {}
@@ -851,7 +851,7 @@
 
         // 2. Delete
         try {
-            const base = CONFIG.apiUrl.replace('/api/chat', '');
+            const base = '/api/modules/mod_lyrn';
             const res = await fetch(base + `/api/chat/${filename}`, {
                 method: 'DELETE',
                 headers: authToken ? { 'X-Token': authToken } : {}

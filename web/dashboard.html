@@ -2707,6 +2707,8 @@
                      name: m.name,
                      icon: m.icon || 'extension',
                      file: `/modules/${m.id}/index.html`, // Standard convention
+                     // overlay: path to dock.json within the module's web/ dir (e.g. "dock.json")
+                     overlay: m.overlay ? `/modules/${m.id}/${m.overlay}` : null,
                      isExternal: true
                  }));
 

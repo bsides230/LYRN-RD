@@ -353,7 +353,7 @@
     /* =========================================
        GLOBAL STATE & API
        ========================================= */
-    let CORE_URL = "http://localhost:8000";
+    let CORE_URL = "/api/modules/mod_lyrn";
 
     let DATA = {
         jobs: {},
@@ -434,35 +434,35 @@
 
     async function fetchJobs() {
         try {
-            const res = await fetch(`${CORE_URL}/api/automation/jobs`, { headers: authToken ? {'X-Token': authToken} : {} });
+            const res = await fetch(`${CORE_URL}/automation/jobs`, { headers: authToken ? {'X-Token': authToken} : {} });
             if(!res.ok) throw new Error(`HTTP ${res.status}`);
             DATA.jobs = await res.json();
         } catch(e) { throw new Error(`Jobs: ${e.message}`); }
     }
     async function fetchCycles() {
         try {
-            const res = await fetch(`${CORE_URL}/api/automation/cycles`, { headers: authToken ? {'X-Token': authToken} : {} });
+            const res = await fetch(`${CORE_URL}/automation/cycles`, { headers: authToken ? {'X-Token': authToken} : {} });
             if(!res.ok) throw new Error(`HTTP ${res.status}`);
             DATA.cycles = await res.json();
         } catch(e) { throw new Error(`Cycles: ${e.message}`); }
     }
     async function fetchSchedule() {
         try {
-            const res = await fetch(`${CORE_URL}/api/automation/schedule`, { headers: authToken ? {'X-Token': authToken} : {} });
+            const res = await fetch(`${CORE_URL}/automation/schedule`, { headers: authToken ? {'X-Token': authToken} : {} });
             if(!res.ok) throw new Error(`HTTP ${res.status}`);
             DATA.schedules = await res.json();
         } catch(e) { throw new Error(`Schedule: ${e.message}`); }
     }
     async function fetchScripts() {
         try {
-            const res = await fetch(`${CORE_URL}/api/automation/scripts`, { headers: authToken ? {'X-Token': authToken} : {} });
+            const res = await fetch(`${CORE_URL}/automation/scripts`, { headers: authToken ? {'X-Token': authToken} : {} });
             if(!res.ok) throw new Error(`HTTP ${res.status}`);
             DATA.availableScripts = await res.json();
         } catch(e) { throw new Error(`Scripts: ${e.message}`); }
     }
     async function fetchHistory() {
         try {
-            const res = await fetch(`${CORE_URL}/api/automation/history`, { headers: authToken ? {'X-Token': authToken} : {} });
+            const res = await fetch(`${CORE_URL}/automation/history`, { headers: authToken ? {'X-Token': authToken} : {} });
             if(!res.ok) throw new Error(`HTTP ${res.status}`);
             DATA.history = await res.json();
         } catch(e) { throw new Error(`History: ${e.message}`); }
@@ -609,7 +609,7 @@
         if(!inst) return showToast("No instructions", true);
 
         try {
-            const res = await fetch(`${CORE_URL}/api/chat`, {
+            const res = await fetch(`${CORE_URL}/chat`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -635,7 +635,7 @@
         };
 
         try {
-            const res = await fetch(`${CORE_URL}/api/automation/jobs`, {
+            const res = await fetch(`${CORE_URL}/automation/jobs`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -660,7 +660,7 @@
          if (!confirm(`Delete ${UI.selectedJob}?`)) return;
 
          try {
-            const res = await fetch(`${CORE_URL}/api/automation/jobs/${UI.selectedJob}`, {
+            const res = await fetch(`${CORE_URL}/automation/jobs/${UI.selectedJob}`, {
                 method: 'DELETE',
                 headers: authToken ? {'X-Token': authToken} : {}
             });
@@ -724,7 +724,7 @@
             const trigs = JSON.parse(document.getElementById('edit-cycle-json').value);
             const payload = { name: name, triggers: trigs };
 
-            const res = await fetch(`${CORE_URL}/api/automation/cycles`, {
+            const res = await fetch(`${CORE_URL}/automation/cycles`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -747,7 +747,7 @@
          if (!confirm(`Delete ${UI.selectedCycle}?`)) return;
 
          try {
-            const res = await fetch(`${CORE_URL}/api/automation/cycles/${UI.selectedCycle}`, {
+            const res = await fetch(`${CORE_URL}/automation/cycles/${UI.selectedCycle}`, {
                 method: 'DELETE',
                 headers: authToken ? {'X-Token': authToken} : {}
             });
@@ -920,7 +920,7 @@
         };
 
         try {
-            const res = await fetch(`${CORE_URL}/api/automation/schedule`, {
+            const res = await fetch(`${CORE_URL}/automation/schedule`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -941,7 +941,7 @@
         if(!confirm("Delete schedule?")) return;
 
         try {
-            const res = await fetch(`${CORE_URL}/api/automation/schedule/${id}`, {
+            const res = await fetch(`${CORE_URL}/automation/schedule/${id}`, {
                 method: 'DELETE',
                 headers: authToken ? {'X-Token': authToken} : {}
             });
@@ -1010,7 +1010,7 @@
 
     async function viewJobOutput(path) {
         try {
-            const res = await fetch(`${CORE_URL}/api/automation/job_content?path=${encodeURIComponent(path)}`, {
+            const res = await fetch(`${CORE_URL}/automation/job_content?path=${encodeURIComponent(path)}`, {
                 headers: authToken ? {'X-Token': authToken} : {}
             });
             if(!res.ok) throw new Error("Failed to load output");
@@ -1030,7 +1030,7 @@
     async function clearHistory() {
         if(!confirm("Are you sure you want to clear ALL execution history and job logs?")) return;
         try {
-            const res = await fetch(`${CORE_URL}/api/automation/history`, {
+            const res = await fetch(`${CORE_URL}/automation/history`, {
                 method: 'DELETE',
                 headers: authToken ? {'X-Token': authToken} : {}
             });

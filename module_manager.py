@@ -226,14 +226,18 @@ class ModuleManager:
                         with open(json_path, "r", encoding="utf-8") as f:
                             meta = json.load(f)
                             # Register it
-                            self.registry.append({
+                            entry = {
                                 "id": mod_id,
                                 "name": meta.get("name", mod_id),
                                 "icon": meta.get("icon", "extension"),
                                 "version": meta.get("version", "1.0"),
                                 "enabled": True,
                                 "path": str(item)
-                            })
+                            }
+                            # Optional overlay dock (path to dock.json within module web/)
+                            if meta.get("overlay"):
+                                entry["overlay"] = meta["overlay"]
+                            self.registry.append(entry)
                             changed = True
                             print(f"[ModuleManager] Discovered new module: {mod_id}")
                     except Exception as e:

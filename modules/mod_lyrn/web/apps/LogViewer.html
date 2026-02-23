@@ -180,7 +180,7 @@
     <div id="log-container"></div>
 
     <script>
-        let coreUrl = localStorage.getItem('lyrn_core_url');
+        let coreUrl = '/api/modules/mod_lyrn';
         let authToken = localStorage.getItem('lyrn_admin_token') || null;
         let eventSource = null;
         let isLive = true;
@@ -260,7 +260,7 @@
         async function refreshMetadata() {
             if(!coreUrl || !authToken) return;
             try {
-                const res = await fetch(coreUrl + '/api/logs/sessions', {
+                const res = await fetch(coreUrl + '/logs/sessions', {
                     headers: authToken ? { 'X-Token': authToken } : {}
                 });
                 if(!res.ok) return;
@@ -290,7 +290,7 @@
         async function loadChunks(sessionId) {
             currentSessionId = sessionId;
             try {
-                const res = await fetch(`${coreUrl}/api/logs/sessions/${sessionId}/chunks`, {
+                const res = await fetch(`${coreUrl}/logs/sessions/${sessionId}/chunks`, {
                     headers: authToken ? { 'X-Token': authToken } : {}
                 });
                 const chunks = await res.json();
@@ -332,7 +332,7 @@
             if(!keepLive) logContainer.innerHTML = '<div style="padding:20px; color:var(--text-dim);">Loading...</div>';
 
             try {
-                const res = await fetch(`${coreUrl}/api/logs/sessions/${sessionId}/chunks/${chunkId}`, {
+                const res = await fetch(`${coreUrl}/logs/sessions/${sessionId}/chunks/${chunkId}`, {
                     headers: authToken ? { 'X-Token': authToken } : {}
                 });
                 const logs = await res.json();

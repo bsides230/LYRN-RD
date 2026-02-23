@@ -1,0 +1,10 @@
+# LYRN AI Module Requirements
+# Core server dependencies (already in RemoDash)
+# fastapi
+# uvicorn
+
+# LYRN AI specific
+llama-cpp-python
+psutil
+aiohttp
+pynvml

@@ -299,7 +299,7 @@
     </div>
 
     <script>
-        let coreUrl = localStorage.getItem('lyrn_core_url') || 'http://localhost:8000';
+        let coreUrl = '/api/modules/mod_lyrn';
         let authToken = localStorage.getItem('lyrn_admin_token') || null;
         let pollInterval = null;
         let isRunning = false;
@@ -367,7 +367,7 @@
         async function fetchModels() {
             if(!authToken) return;
             try {
-                const res = await fetch(`${coreUrl}/api/models/list`, {
+                const res = await fetch(`${coreUrl}/models/list`, {
                     headers: authToken ? { 'X-Token': authToken } : {}
                 });
                 const data = await res.json();
@@ -391,7 +391,7 @@
         async function fetchPresets() {
             if(!authToken) return;
             try {
-                const res = await fetch(`${coreUrl}/api/config/presets`, {
+                const res = await fetch(`/api/config/presets`, {
                     headers: authToken ? { 'X-Token': authToken } : {}
                 });
                 presets = await res.json();
@@ -494,7 +494,7 @@
             const config = getConfigFromInputs();
 
             try {
-                await fetch(`${coreUrl}/api/config/presets`, {
+                await fetch(`/api/config/presets`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -511,7 +511,7 @@
         async function fetchActiveConfig() {
             if(!authToken) return;
             try {
-                const res = await fetch(`${coreUrl}/api/config/active`, {
+                const res = await fetch(`/api/config/active`, {
                     headers: authToken ? { 'X-Token': authToken } : {}
                 });
                 const config = await res.json();
@@ -547,7 +547,7 @@
         async function pollStatus() {
             if(!authToken) return;
             try {
-                const res = await fetch(`${coreUrl}/api/system/worker_status`, {
+                const res = await fetch(`${coreUrl}/system/worker_status`, {
                     headers: authToken ? { 'X-Token': authToken } : {}
                 });
                 const data = await res.json();
@@ -608,7 +608,7 @@
 
             try {
                 // 1. Save Active Config
-                await fetch(`${coreUrl}/api/config/active`, {
+                await fetch(`/api/config/active`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -618,7 +618,7 @@
                 });
 
                 // 2. Start Worker
-                const res = await fetch(`${coreUrl}/api/system/start_worker`, {
+                const res = await fetch(`${coreUrl}/system/start_worker`, {
                     method: 'POST',
                     headers: authToken ? { 'X-Token': authToken } : {}
                 });
@@ -636,7 +636,7 @@
         async function stopWorker() {
             els.btnStop.disabled = true;
             try {
-                await fetch(`${coreUrl}/api/system/stop_worker`, {
+                await fetch(`${coreUrl}/system/stop_worker`, {
                     method: 'POST',
                     headers: authToken ? { 'X-Token': authToken } : {}
                 });

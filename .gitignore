@@ -5,6 +5,7 @@ admin_token.txt
 settings.json
 data/git_credentials.json
 /themes
-/modules
+/modules/*
+!/modules/mod_lyrn
 /core/__pycache__
 /core/api/__pycache__

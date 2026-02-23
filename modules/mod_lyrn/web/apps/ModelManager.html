@@ -223,7 +223,7 @@
 
 
     <script>
-        let coreUrl = localStorage.getItem('lyrn_core_url') || 'http://localhost:8000';
+        let coreUrl = '/api/modules/mod_lyrn';
         let authToken = localStorage.getItem('lyrn_admin_token') || '';
         let selectedModel = null;
         let models = [];
@@ -287,7 +287,7 @@
             if(!authToken) return;
             setStatus("Refreshing list...");
             try {
-                const res = await fetch(`${coreUrl}/api/models/list`, {
+                const res = await fetch(`${coreUrl}/models/list`, {
                     headers: authToken ? { 'X-Token': authToken } : {}
                 });
                 if(!res.ok) throw new Error("Failed to fetch models");
@@ -336,7 +336,7 @@
             els.btnHash.disabled = true;
 
             try {
-                const res = await fetch(`${coreUrl}/api/models/inspect?name=${encodeURIComponent(selectedModel.name)}`, {
+                const res = await fetch(`${coreUrl}/models/inspect?name=${encodeURIComponent(selectedModel.name)}`, {
                     headers: authToken ? { 'X-Token': authToken } : {}
                 });
                 if(!res.ok) throw new Error("Inspect failed");
@@ -356,7 +356,7 @@
 
             setStatus(`Deleting ${selectedModel.name}...`);
             try {
-                const res = await fetch(`${coreUrl}/api/models/delete?name=${encodeURIComponent(selectedModel.name)}`, {
+                const res = await fetch(`${coreUrl}/models/delete?name=${encodeURIComponent(selectedModel.name)}`, {
                     method: 'DELETE',
                     headers: { 'X-Token': authToken }
                 });
@@ -394,7 +394,7 @@
                 if(filename) body.filename = filename;
                 if(sha) body.expected_sha256 = sha;
 
-                const res = await fetch(`${coreUrl}/api/models/fetch`, {
+                const res = await fetch(`${coreUrl}/models/fetch`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -437,7 +437,7 @@
         async function updateDownloads() {
             if(!authToken) return;
             try {
-                const res = await fetch(`${coreUrl}/api/models/downloads`, {
+                const res = await fetch(`${coreUrl}/models/downloads`, {
                     headers: { 'X-Token': authToken }
                 });
                 if(!res.ok) return;

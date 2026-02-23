@@ -260,7 +260,7 @@
   </div>
 
   <script>
-    let CORE_URL = "http://localhost:8000";
+    let CORE_URL = "/api/modules/mod_lyrn";
     let authToken = localStorage.getItem('lyrn_admin_token') || null;
     let currentSnapshotName = "snapshot";
 
@@ -306,7 +306,7 @@
         // 1. Fetch Snapshot List & Active Settings
         try {
             // Get Config for active snapshot
-            const confRes = await fetch(CORE_URL + '/api/config', { headers: { 'X-Token': authToken } });
+            const confRes = await fetch('/api/config', { headers: { 'X-Token': authToken } });
             let activeSnap = null;
             if(confRes.ok) {
                 const d = await confRes.json();
@@ -314,7 +314,7 @@
             }
 
             // Get List
-            const listRes = await fetch(CORE_URL + '/api/snapshots', { headers: { 'X-Token': authToken } });
+            const listRes = await fetch(CORE_URL + '/snapshots', { headers: { 'X-Token': authToken } });
             if(listRes.ok) {
                 const snaps = await listRes.json();
                 const sel = document.getElementById('snapshot-select');
@@ -333,7 +333,7 @@
             }
 
             // Fetch Current Components (from build_prompt via legacy endpoint)
-            const res = await fetch(CORE_URL + '/api/snapshot', {
+            const res = await fetch(CORE_URL + '/snapshot', {
                 headers: authToken ? { 'X-Token': authToken } : {}
             });
             if(res.ok) {
@@ -487,7 +487,7 @@
 
             // API CALL
             try {
-                const res = await fetch(CORE_URL + '/api/snapshot', {
+                const res = await fetch(CORE_URL + '/snapshot', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -528,7 +528,7 @@
 
             try {
                 // Ensure saved first? Maybe not needed if user clicked save. But safe to assume current state.
-                await fetch(CORE_URL + '/api/snapshot', {
+                await fetch(CORE_URL + '/snapshot', {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -537,7 +537,7 @@
                     body: JSON.stringify(components)
                 });
 
-                const res = await fetch(CORE_URL + '/api/snapshot/rebuild', {
+                const res = await fetch(CORE_URL + '/snapshot/rebuild', {
                     method: 'POST',
                     headers: authToken ? { 'X-Token': authToken } : {}
                 });
@@ -560,7 +560,7 @@
             if(!confirm(`Load snapshot '${filename}'? This will overwrite current workspace.`)) return;
 
             try {
-                 const res = await fetch(CORE_URL + '/api/snapshots/load', {
+                 const res = await fetch(CORE_URL + '/snapshots/load', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-Token': authToken },
                     body: JSON.stringify({ filename: filename })
@@ -585,7 +585,7 @@
             if(!name) return;
 
             try {
-                const res = await fetch(CORE_URL + '/api/snapshots/save', {
+                const res = await fetch(CORE_URL + '/snapshots/save', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'X-Token': authToken },
                     body: JSON.stringify({ filename: name, components: components })
