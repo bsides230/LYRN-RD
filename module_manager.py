@@ -168,7 +168,7 @@ class ModuleManager:
         self.load_registry()
         return self.registry
 
-    def register_module(self, mod_id: str, name: str, icon: str, version: str = "1.0"):
+    def register_module(self, mod_id: str, name: str, icon: str, version: str = "1.0", overlay: str = None):
         """Adds or updates a module in the registry."""
         # Check if exists
         existing = next((m for m in self.registry if m["id"] == mod_id), None)
@@ -179,15 +179,22 @@ class ModuleManager:
                 "version": version,
                 "enabled": True
             })
+            if overlay:
+                existing["overlay"] = overlay
+            elif "overlay" in existing:
+                del existing["overlay"]
         else:
-            self.registry.append({
+            entry = {
                 "id": mod_id,
                 "name": name,
                 "icon": icon,
                 "version": version,
                 "enabled": True,
                 "path": str(MODULES_DIR / mod_id)
-            })
+            }
+            if overlay:
+                entry["overlay"] = overlay
+            self.registry.append(entry)
         self.save_registry()
 
     def unregister_module(self, mod_id: str):
