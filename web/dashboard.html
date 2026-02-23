@@ -351,6 +351,34 @@
         }
         #dock-tooltip.show { opacity: 1; }
 
+        /* LYRN OVERLAY MODE */
+        #floating-dock.lyrn-overlay-mode {
+            z-index: 21000 !important; /* Above everything */
+        }
+
+        #floating-dock.lyrn-overlay-mode #dock-handle {
+            background: #ff4444 !important; /* Red Pill */
+            border-color: #ff0000 !important;
+            box-shadow: 0 0 15px rgba(255, 68, 68, 0.6) !important;
+        }
+
+        #floating-dock.lyrn-overlay-mode .handle-bar {
+            display: none !important; /* Hide LED bar */
+        }
+
+        #floating-dock.lyrn-overlay-mode #dock-handle::after {
+            content: '✕';
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        #floating-dock.lyrn-overlay-mode #dock-content {
+            border-color: #ff4444;
+            box-shadow: 0 10px 40px rgba(255, 68, 68, 0.3);
+        }
+
         .active-dot {
             position: absolute; bottom: 2px; left: 50%; transform: translateX(-50%);
             width: 3px; height: 3px; border-radius: 50%;
@@ -977,6 +1005,15 @@
         const APP_CONFIG = { name: 'RemoDash', settingsKey: 'lyrn-settings', defaultBrandColor: '#1ea096' };
         let CORE_MODULES = [];
         let MODULE_REGISTRY = [];
+        const LYRN_MODULE_REGISTRY = [
+            { id: "mod_chat", file: "modules/lyrn/modules/Chat Interface.html", name: "Chat", icon: "💬" },
+            { id: "mod_builder", file: "modules/lyrn/modules/Snapshot Builder.html", name: "Snapshot Builder", icon: "🛠️" },
+            { id: "mod_models", file: "modules/lyrn/modules/ModelController.html", name: "Model Controller", icon: "🧠" },
+            { id: "mod_model_manager", file: "modules/lyrn/modules/ModelManager.html", name: "Model Manager", icon: "📦" },
+            { id: "mod_job_manager", file: "modules/lyrn/modules/Job Manager.html", name: "Job Automation", icon: "🤖" },
+            { id: "mod_logs", file: "modules/lyrn/modules/LogViewer.html", name: "System Logs", icon: "📜" },
+            { id: "mod_server_status", file: "modules/lyrn/modules/ServerStatus.html", name: "System Status", icon: "📊" },
+        ];
         let THEME_PRESETS = {};
 
         let appSettings = {
@@ -1173,6 +1210,41 @@
             } else {
                 alert("Invalid Hex Code (Format: #RRGGBB)");
             }
+        }
+
+        /* =========================================
+           LYRN OVERLAY MODE
+           ========================================= */
+        function enterLyrnOverlayMode() {
+            const dock = document.getElementById('floating-dock');
+            const container = document.getElementById('dock-content');
+            const handle = document.getElementById('dock-handle');
+
+            dock.classList.add('lyrn-overlay-mode');
+            dock.classList.remove('dock-collapsed'); // Ensure open
+
+            // Clear & Populate
+            container.innerHTML = '';
+
+            LYRN_MODULE_REGISTRY.forEach(mod => {
+                const btn = document.createElement('button');
+                btn.className = 'dock-btn';
+                btn.innerHTML = `<span>${mod.icon}</span>`;
+                btn.title = mod.name;
+
+                // Add click handler
+                btn.onclick = (e) => {
+                    e.stopPropagation();
+                    handleDockClick(mod, btn);
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        function exitLyrnOverlayMode() {
+            const dock = document.getElementById('floating-dock');
+            dock.classList.remove('lyrn-overlay-mode');
+            renderDock(); // Re-render main dock
         }
 
         /* =========================================
@@ -1439,7 +1511,11 @@
                     saveSettings();
                 } else {
                     // It was a click, not a drag
-                    dock.classList.toggle('dock-collapsed');
+                    if (dock.classList.contains('lyrn-overlay-mode')) {
+                        exitLyrnOverlayMode();
+                    } else {
+                        dock.classList.toggle('dock-collapsed');
+                    }
                 }
             }
         }
@@ -1525,6 +1601,12 @@
             try {
                 if(!mod) {
                     console.error("handleDockClick: Module is undefined");
+                    return;
+                }
+
+                // --- LYRN OVERLAY MODE ---
+                if(mod.id === 'lyrn' || mod.id === 'mod_lyrn') {
+                    enterLyrnOverlayMode();
                     return;
                 }
 
