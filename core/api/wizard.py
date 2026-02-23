@@ -57,12 +57,14 @@ async def wizard_install(request: Request, file: UploadFile = File(...)):
             if req_file.exists():
                 subprocess.check_call([sys.executable, "-m", "pip", "install", "-r", str(req_file)])
 
-            # Register
+            # Register (pass overlay so Wizard installs preserve overlay dock support)
+            overlay = meta.get("overlay")
             module_manager.register_module(
                 mod_id=mod_id,
                 name=meta.get("name", mod_id),
                 icon=meta.get("icon", "extension"),
-                version=meta.get("version", "1.0")
+                version=meta.get("version", "1.0"),
+                overlay=overlay
             )
 
             # Load dynamically
@@ -74,6 +76,8 @@ async def wizard_install(request: Request, file: UploadFile = File(...)):
                 "enabled": True,
                 "path": str(target_dir)
             }
+            if overlay:
+                mod_entry["overlay"] = overlay
             module_manager.load_single_module(request.app, mod_entry)
 
         os.unlink(temp_path)

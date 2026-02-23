@@ -298,6 +298,32 @@
             transform: scale(0.95);
         }
 
+        /* =========================================
+           OVERLAY DOCK MODE
+           ========================================= */
+        #floating-dock.lyrn-overlay-mode {
+            z-index: 25000;
+        }
+
+        #floating-dock.lyrn-overlay-mode #dock-handle {
+            background: #b91c1c;
+            border-color: #ef4444;
+            cursor: pointer;
+        }
+
+        #floating-dock.lyrn-overlay-mode #dock-handle .handle-bar {
+            display: none;
+        }
+
+        .overlay-close-label {
+            font-family: 'Material Symbols Outlined';
+            font-size: 18px;
+            color: #ffffff;
+            font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+            user-select: none;
+            pointer-events: none;
+        }
+
         /* The Glowing LED Bar */
         .handle-bar {
             width: 20px;
@@ -998,6 +1024,9 @@
         let isEditMode = false;
         let hasSavedSettings = false;
 
+        // Overlay dock state
+        let isInOverlayMode = false;
+
         const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
 
         let coreUrl = "http://localhost:8000";
@@ -1439,7 +1468,11 @@
                     saveSettings();
                 } else {
                     // It was a click, not a drag
-                    dock.classList.toggle('dock-collapsed');
+                    if (isInOverlayMode) {
+                        exitOverlayMode();
+                    } else {
+                        dock.classList.toggle('dock-collapsed');
+                    }
                 }
             }
         }
@@ -1528,6 +1561,12 @@
                     return;
                 }
 
+                // If module uses an overlay dock, enter overlay mode instead of opening a window
+                if (mod.overlay) {
+                    enterOverlayMode(mod);
+                    return;
+                }
+
                 const instanceId = 'win_' + mod.id;
                 const el = document.getElementById(instanceId);
 
@@ -1558,6 +1597,59 @@
                 console.error("Error launching app:", e);
                 alert("Failed to launch app: " + e.message);
             }
+        }
+
+        async function enterOverlayMode(mod) {
+            if (isInOverlayMode) return;
+            const dock = document.getElementById('floating-dock');
+            const content = document.getElementById('dock-content');
+            const handle = document.getElementById('dock-handle');
+
+            // Fetch the module's dock.json overlay definition
+            let apps = [];
+            try {
+                const res = await fetch(mod.overlay);
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const data = await res.json();
+                apps = data.apps || [];
+            } catch (e) {
+                console.error('Failed to load overlay dock:', e);
+                return;
+            }
+
+            // Replace dock content with overlay app buttons
+            content.innerHTML = '';
+            apps.forEach(app => {
+                const btn = document.createElement('button');
+                btn.className = 'dock-btn';
+                btn.title = app.name;
+                btn.innerHTML = `<span class="material-symbols-outlined">${app.icon}</span>`;
+                btn.onclick = (e) => {
+                    e.stopPropagation();
+                    createWindow({ id: app.id, name: app.name, icon: app.icon, file: app.file });
+                };
+                content.appendChild(btn);
+            });
+
+            // Change handle to red close pill
+            handle.innerHTML = '<span class="overlay-close-label">close</span>';
+
+            // Apply overlay CSS class and ensure dock is visible
+            dock.classList.add('lyrn-overlay-mode');
+            dock.classList.remove('dock-collapsed');
+
+            isInOverlayMode = true;
+        }
+
+        function exitOverlayMode() {
+            if (!isInOverlayMode) return;
+            const dock = document.getElementById('floating-dock');
+            const handle = document.getElementById('dock-handle');
+
+            dock.classList.remove('lyrn-overlay-mode');
+            handle.innerHTML = '<div class="handle-bar"></div>';
+            isInOverlayMode = false;
+            renderDock();
         }
 
         // Parent tracking for child windows
@@ -2615,6 +2707,8 @@
                      name: m.name,
                      icon: m.icon || 'extension',
                      file: `/modules/${m.id}/index.html`, // Standard convention
+                     // overlay: path to dock.json within the module's web/ dir (e.g. "dock.json")
+                     overlay: m.overlay ? `/modules/${m.id}/${m.overlay}` : null,
                      isExternal: true
                  }));
 

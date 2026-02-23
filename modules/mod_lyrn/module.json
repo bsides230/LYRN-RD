@@ -1,0 +1,10 @@
+{
+    "id": "mod_lyrn",
+    "name": "LYRN AI",
+    "description": "LYRN AI cognition framework — chat, model management, snapshots, automation, and job scheduling. Uses an overlay dock for quick access to all sub-apps.",
+    "version": "1.0.0",
+    "author": "bsides230",
+    "icon": "smart_toy",
+    "overlay": "dock.json",
+    "enabled": true
+}

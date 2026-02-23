@@ -168,7 +168,7 @@ class ModuleManager:
         self.load_registry()
         return self.registry
 
-    def register_module(self, mod_id: str, name: str, icon: str, version: str = "1.0"):
+    def register_module(self, mod_id: str, name: str, icon: str, version: str = "1.0", overlay: str = None):
         """Adds or updates a module in the registry."""
         # Check if exists
         existing = next((m for m in self.registry if m["id"] == mod_id), None)
@@ -179,15 +179,22 @@ class ModuleManager:
                 "version": version,
                 "enabled": True
             })
+            if overlay:
+                existing["overlay"] = overlay
+            elif "overlay" in existing:
+                del existing["overlay"]
         else:
-            self.registry.append({
+            entry = {
                 "id": mod_id,
                 "name": name,
                 "icon": icon,
                 "version": version,
                 "enabled": True,
                 "path": str(MODULES_DIR / mod_id)
-            })
+            }
+            if overlay:
+                entry["overlay"] = overlay
+            self.registry.append(entry)
         self.save_registry()
 
     def unregister_module(self, mod_id: str):
@@ -226,14 +233,18 @@ class ModuleManager:
                         with open(json_path, "r", encoding="utf-8") as f:
                             meta = json.load(f)
                             # Register it
-                            self.registry.append({
+                            entry = {
                                 "id": mod_id,
                                 "name": meta.get("name", mod_id),
                                 "icon": meta.get("icon", "extension"),
                                 "version": meta.get("version", "1.0"),
                                 "enabled": True,
                                 "path": str(item)
-                            })
+                            }
+                            # Optional overlay dock (path to dock.json within module web/)
+                            if meta.get("overlay"):
+                                entry["overlay"] = meta["overlay"]
+                            self.registry.append(entry)
                             changed = True
                             print(f"[ModuleManager] Discovered new module: {mod_id}")
                     except Exception as e:
