@@ -1,4 +1,13 @@
 {
   "modules": [
+    {
+      "id": "mod_lyrn",
+      "name": "LYRN AI",
+      "icon": "smart_toy",
+      "version": "1.0.0",
+      "enabled": true,
+      "path": "modules\\mod_lyrn",
+      "overlay": "dock.json"
+    }
   ]
 }

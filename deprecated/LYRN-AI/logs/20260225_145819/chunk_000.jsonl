@@ -1,0 +1,10 @@
+{"ts": "2026-02-25T14:58:19.759836", "level": "info", "msg": "--- Model Runner Starting (v5 Logic) ---"}
+{"ts": "2026-02-25T14:58:19.760230", "level": "info", "msg": "Settings loaded successfully"}
+{"ts": "2026-02-25T14:58:19.768750", "level": "info", "msg": "Next job flag initialized to 'false'"}
+{"ts": "2026-02-25T14:58:19.769439", "level": "info", "msg": "LLM status flag initialized to 'idle'"}
+{"ts": "2026-02-25T14:58:19.769775", "level": "info", "msg": "Settings loaded successfully"}
+{"ts": "2026-02-25T14:58:19.771185", "level": "info", "msg": "Next job flag initialized to 'false'"}
+{"ts": "2026-02-25T14:58:19.771803", "level": "info", "msg": "LLM status flag initialized to 'idle'"}
+{"ts": "2026-02-25T14:58:19.772297", "level": "info", "msg": "Loaded 2 job definitions from jobs.json: ['chat_pair_summary', 'test_job_scripts']"}
+{"ts": "2026-02-25T14:58:19.775201", "level": "info", "msg": "Warning: No model path configured."}
+{"ts": "2026-02-25T14:58:19.776079", "level": "info", "msg": "Watching for trigger: C:\\Users\\matta\\Documents\\GitHub\\LYRN-RD\\LYRN-AI\\chat_trigger.txt"}
