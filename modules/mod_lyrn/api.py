@@ -141,7 +141,7 @@ async def get_active_config():
     try:
         if not _lyrn_settings.settings:
             _lyrn_settings.load_or_detect_first_boot()
-        return _lyrn_settings.settings.get("active_config", {})
+        return _lyrn_settings.settings.get("active", {})
     except Exception as e:
         raise HTTPException(500, str(e))
 
@@ -153,7 +153,7 @@ async def set_active_config(data: Dict[str, Any]):
     try:
         if not _lyrn_settings.settings:
             _lyrn_settings.load_or_detect_first_boot()
-        _lyrn_settings.settings["active_config"] = data
+        _lyrn_settings.settings["active"] = data
         _lyrn_settings.save_settings()
         return {"success": True}
     except Exception as e:
@@ -357,42 +357,91 @@ async def get_downloads():
 
 @router.get("/system/worker_status")
 async def worker_status():
-    """Returns whether the LYRN model worker is running."""
+    """Returns whether the LYRN model worker is running, its status, and PID."""
     stats_path = GLOBAL_FLAGS_DIR / "llm_stats.json"
+    status_path = GLOBAL_FLAGS_DIR / "llm_status.txt"
     pid_path = GLOBAL_FLAGS_DIR / "worker.pid"
     running = False
+    pid = None
+    llm_status = "stopped"
+    error_message = None
+
     if pid_path.exists():
         try:
             import psutil
             pid = int(pid_path.read_text().strip())
             running = psutil.pid_exists(pid)
+            if not running:
+                pid = None
         except Exception:
             pass
-    return {"running": running, "has_stats": stats_path.exists()}
+
+    if running and status_path.exists():
+        try:
+            llm_status = status_path.read_text(encoding="utf-8").strip()
+        except Exception:
+            pass
+    elif not running:
+        llm_status = "stopped"
+
+    # Surface error detail if model_runner wrote an error status
+    if llm_status == "error" and status_path.exists():
+        try:
+            error_message = status_path.read_text(encoding="utf-8").strip()
+        except Exception:
+            pass
+
+    return {
+        "running": running,
+        "pid": pid,
+        "llm_status": llm_status,
+        "error_message": error_message,
+        "has_stats": stats_path.exists(),
+    }
 
 
 @router.post("/system/start_worker")
-async def start_worker(data: Dict[str, Any]):
-    """Launches the LYRN model worker process."""
-    import subprocess
-    model = data.get("model")
-    if not model:
-        raise HTTPException(400, "model field required")
+async def start_worker():
+    """Launches the LYRN model worker process.
 
-    model_path = LYRN_AI_ROOT / "models" / model
-    if not model_path.exists():
-        raise HTTPException(404, f"Model file not found: {model}")
+    model_runner.py reads all configuration from settings.json automatically —
+    no command-line arguments are passed, matching the original LYRN-AI behaviour.
+    The active model and parameters must already be saved via POST /config/active
+    before calling this endpoint.
+    """
+    import subprocess
+    if not _lyrn_available:
+        raise HTTPException(503, "LYRN-AI not available")
+
+    # Verify settings contain a usable model path before launching
+    try:
+        if not _lyrn_settings.settings:
+            _lyrn_settings.load_or_detect_first_boot()
+        model_path_str = _lyrn_settings.settings.get("active", {}).get("model_path", "")
+    except Exception as e:
+        raise HTTPException(500, f"Could not read settings: {e}")
+
+    if not model_path_str:
+        raise HTTPException(400, "No model_path set in active config. Save a config first.")
+
+    # Resolve relative path against LYRN_AI_ROOT (same as model_runner.py does with cwd)
+    resolved = Path(model_path_str) if Path(model_path_str).is_absolute() else LYRN_AI_ROOT / model_path_str
+    if not resolved.exists():
+        raise HTTPException(404, f"Model file not found: {model_path_str}")
 
     try:
         worker_script = LYRN_AI_ROOT / "model_runner.py"
+        # Launch exactly like WorkerController in start_lyrn.py:
+        #   [python, "-u", "model_runner.py"]  — no extra arguments
+        #   cwd = LYRN_AI_ROOT so relative paths in settings.json resolve correctly
         proc = subprocess.Popen(
-            [sys.executable, str(worker_script), str(model_path)],
+            [sys.executable, "-u", str(worker_script)],
             cwd=str(LYRN_AI_ROOT),
             stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL
+            stderr=subprocess.DEVNULL,
         )
-        pid_path = GLOBAL_FLAGS_DIR / "worker.pid"
         GLOBAL_FLAGS_DIR.mkdir(parents=True, exist_ok=True)
+        pid_path = GLOBAL_FLAGS_DIR / "worker.pid"
         pid_path.write_text(str(proc.pid))
         return {"success": True, "pid": proc.pid}
     except Exception as e:

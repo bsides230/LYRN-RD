@@ -391,7 +391,7 @@
         async function fetchPresets() {
             if(!authToken) return;
             try {
-                const res = await fetch(`/api/config/presets`, {
+                const res = await fetch(`${coreUrl}/config/presets`, {
                     headers: authToken ? { 'X-Token': authToken } : {}
                 });
                 presets = await res.json();
@@ -494,7 +494,7 @@
             const config = getConfigFromInputs();
 
             try {
-                await fetch(`/api/config/presets`, {
+                await fetch(`${coreUrl}/config/presets`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -511,7 +511,7 @@
         async function fetchActiveConfig() {
             if(!authToken) return;
             try {
-                const res = await fetch(`/api/config/active`, {
+                const res = await fetch(`${coreUrl}/config/active`, {
                     headers: authToken ? { 'X-Token': authToken } : {}
                 });
                 const config = await res.json();
@@ -608,16 +608,17 @@
 
             try {
                 // 1. Save Active Config
-                await fetch(`/api/config/active`, {
+                const saveRes = await fetch(`${coreUrl}/config/active`, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         'X-Token': authToken || ''
                     },
-                    body: JSON.stringify({ config: config })
+                    body: JSON.stringify(config)
                 });
+                if (!saveRes.ok) throw new Error("Failed to save config before starting worker.");
 
-                // 2. Start Worker
+                // 2. Start Worker (model_runner.py reads settings.json — no body needed)
                 const res = await fetch(`${coreUrl}/system/start_worker`, {
                     method: 'POST',
                     headers: authToken ? { 'X-Token': authToken } : {}
