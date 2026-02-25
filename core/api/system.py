@@ -148,19 +148,22 @@ async def health_check():
             pynvml.nvmlInit()
             device_count = pynvml.nvmlDeviceGetCount()
             for i in range(device_count):
-                handle = pynvml.nvmlDeviceGetHandleByIndex(i)
-                name = pynvml.nvmlDeviceGetName(handle)
-                mem_info = pynvml.nvmlDeviceGetMemoryInfo(handle)
-                util = pynvml.nvmlDeviceGetUtilizationRates(handle)
-                gpu_stats[f"gpu_{i}"] = {
-                    "name": name,
-                    "vram_used_gb": mem_info.used / (1024**3),
-                    "vram_total_gb": mem_info.total / (1024**3),
-                    "vram_percent": (mem_info.used / mem_info.total) * 100,
-                    "gpu_util_percent": util.gpu
-                }
-        except Exception as e:
-            gpu_stats["error"] = str(e)
+                try:
+                    handle = pynvml.nvmlDeviceGetHandleByIndex(i)
+                    name = pynvml.nvmlDeviceGetName(handle)
+                    mem_info = pynvml.nvmlDeviceGetMemoryInfo(handle)
+                    util = pynvml.nvmlDeviceGetUtilizationRates(handle)
+                    gpu_stats[f"gpu_{i}"] = {
+                        "name": name,
+                        "vram_used_gb": mem_info.used / (1024**3),
+                        "vram_total_gb": mem_info.total / (1024**3),
+                        "vram_percent": (mem_info.used / mem_info.total) * 100,
+                        "gpu_util_percent": util.gpu
+                    }
+                except Exception:
+                    continue
+        except Exception:
+            pass # No NVIDIA GPU found or driver not installed
 
     # Battery
     battery_info = {}

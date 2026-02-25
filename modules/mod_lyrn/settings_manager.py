@@ -53,7 +53,7 @@ class SettingsManager:
 
                 # Default models path if missing
                 if "models" not in self.settings["paths"]:
-                    self.settings["paths"]["models"] = "models"
+                    self.settings["paths"]["models"] = "data/models"
 
                 # Resolve relative paths for the current session
                 if "paths" in self.settings:
@@ -76,25 +76,25 @@ class SettingsManager:
             # Create and save a default settings file
             self.settings = self.create_empty_settings_structure()
             default_paths = {
-                "static_snapshots": "build_prompt/static_snapshots",
-                "dynamic_snapshots": "build_prompt/dynamic_snapshots",
-                "active_jobs": "build_prompt/active_jobs",
-                "deltas": "deltas",
-                "chat": "chat",
-                "output": "output",
-                "keywords": "active_keywords",
-                "topics": "active_topics",
-                "active_chunk": "active_chunk",
-                "chunk_queue": "automation/chunk_queue.json",
-                "job_list": "automation/job_list.txt",
-                "job_log": "automation/job_log.json",
-                "automation_flag_path": "global_flags/automation.txt",
-                "chunk_queue_path": "automation/chunk_queue.json",
-                "chat_dir": "chat",
-                "chat_parsed_dir": "chat_parsed",
-                "audit_dir": "automation/job_audit",
-                "metrics_logs": "metrics_logs",
-                "models": "models"
+                "static_snapshots": "data/build_prompt/static_snapshots",
+                "dynamic_snapshots": "data/build_prompt/dynamic_snapshots",
+                "active_jobs": "data/build_prompt/active_jobs",
+                "deltas": "data/deltas",
+                "chat": "data/chat",
+                "output": "data/output",
+                "keywords": "data/active_keywords",
+                "topics": "data/active_topics",
+                "active_chunk": "data/active_chunk",
+                "chunk_queue": "data/automation/chunk_queue.json",
+                "job_list": "data/automation/job_list.txt",
+                "job_log": "data/automation/job_log.json",
+                "automation_flag_path": "data/global_flags/automation.txt",
+                "chunk_queue_path": "data/automation/chunk_queue.json",
+                "chat_dir": "data/chat",
+                "chat_parsed_dir": "data/chat_parsed",
+                "audit_dir": "data/automation/job_audit",
+                "metrics_logs": "data/metrics_logs",
+                "models": "data/models"
             }
             self.settings["paths"] = default_paths
             self.save_settings() # This saves the file with relative paths
@@ -201,7 +201,7 @@ class SettingsManager:
 
     def ensure_next_job_flag(self):
         """Ensure next job flag is initialized to 'false' on startup"""
-        next_job_path = os.path.join(SCRIPT_DIR, "global_flags", "next_job.txt")
+        next_job_path = os.path.join(SCRIPT_DIR, "data", "global_flags", "next_job.txt")
         os.makedirs(os.path.dirname(next_job_path), exist_ok=True)
 
         try:
@@ -213,7 +213,7 @@ class SettingsManager:
 
     def ensure_llm_status_flag(self):
         """Ensure LLM status flag is initialized to 'idle' on startup."""
-        llm_status_path = os.path.join(SCRIPT_DIR, "global_flags", "llm_status.txt")
+        llm_status_path = os.path.join(SCRIPT_DIR, "data", "global_flags", "llm_status.txt")
         os.makedirs(os.path.dirname(llm_status_path), exist_ok=True)
         try:
             with open(llm_status_path, 'w', encoding='utf-8') as f:

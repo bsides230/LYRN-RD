@@ -39,12 +39,12 @@ signal.signal(signal.SIGINT, signal_handler)
 signal.signal(signal.SIGTERM, signal_handler)
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-TRIGGER_FILE = os.path.join(SCRIPT_DIR, "chat_trigger.txt")
-STOP_TRIGGER = os.path.join(SCRIPT_DIR, "stop_trigger.txt")
-REBUILD_TRIGGER = os.path.join(SCRIPT_DIR, "rebuild_trigger.txt")
-LLM_STATUS_FILE = os.path.join(SCRIPT_DIR, "global_flags", "llm_status.txt")
-STATS_FILE = os.path.join(SCRIPT_DIR, "global_flags", "llm_stats.json")
-LAST_ERROR_FILE = os.path.join(SCRIPT_DIR, "global_flags", "last_error.txt")
+TRIGGER_FILE = os.path.join(SCRIPT_DIR, "data", "chat_trigger.txt")
+STOP_TRIGGER = os.path.join(SCRIPT_DIR, "data", "stop_trigger.txt")
+REBUILD_TRIGGER = os.path.join(SCRIPT_DIR, "data", "rebuild_trigger.txt")
+LLM_STATUS_FILE = os.path.join(SCRIPT_DIR, "data", "global_flags", "llm_status.txt")
+STATS_FILE = os.path.join(SCRIPT_DIR, "data", "global_flags", "llm_stats.json")
+LAST_ERROR_FILE = os.path.join(SCRIPT_DIR, "data", "global_flags", "last_error.txt")
 
 def set_llm_status(status: str):
     try:

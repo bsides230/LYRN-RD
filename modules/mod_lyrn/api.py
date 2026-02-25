@@ -35,9 +35,9 @@ if str(LYRN_AI_ROOT) not in sys.path:
     sys.path.insert(0, str(LYRN_AI_ROOT))
 
 # LYRN-AI data directories (absolute, independent of server cwd)
-SNAPSHOTS_DIR = LYRN_AI_ROOT / "snapshots"
-BUILD_PROMPT_DIR = LYRN_AI_ROOT / "build_prompt"
-GLOBAL_FLAGS_DIR = LYRN_AI_ROOT / "global_flags"
+SNAPSHOTS_DIR = LYRN_AI_ROOT / "data" / "snapshots"
+BUILD_PROMPT_DIR = LYRN_AI_ROOT / "data" / "build_prompt"
+GLOBAL_FLAGS_DIR = LYRN_AI_ROOT / "data" / "global_flags"
 CHAT_DIR = LYRN_AI_ROOT / "data" / "chat"
 
 # Lazy-import LYRN-AI managers — fail gracefully if not installed
@@ -133,7 +133,7 @@ async def get_config_presets():
     if not _lyrn_available:
         raise HTTPException(503, "LYRN-AI not available")
     try:
-        presets_path = LYRN_AI_ROOT / "presets.json"
+        presets_path = LYRN_AI_ROOT / "data" / "presets.json"
         if presets_path.exists():
             return json.loads(presets_path.read_text(encoding="utf-8"))
         return []
@@ -146,7 +146,8 @@ async def save_config_presets(data: Dict[str, Any]):
     if not _lyrn_available:
         raise HTTPException(503, "LYRN-AI not available")
     try:
-        presets_path = LYRN_AI_ROOT / "presets.json"
+        presets_path = LYRN_AI_ROOT / "data" / "presets.json"
+        presets_path.parent.mkdir(parents=True, exist_ok=True)
         presets_path.write_text(json.dumps(data, indent=2), encoding="utf-8")
         return {"success": True}
     except Exception as e:
@@ -235,7 +236,7 @@ def trigger_chat_generation(message: str, folder: str = "chat"):
         f.write(f"user\n{message}\n")
 
     # Write Trigger (absolute path to trigger file)
-    trigger_path = LYRN_AI_ROOT / "chat_trigger.txt"
+    trigger_path = LYRN_AI_ROOT / "data" / "chat_trigger.txt"
     print(f"[API DEBUG {datetime.datetime.now()}] Writing trigger to: {trigger_path} with content: {filepath}")
 
     with open(trigger_path, "w", encoding="utf-8") as f:
@@ -378,7 +379,7 @@ async def stop_chat():
 @router.get("/models/list")
 async def list_models():
     """Lists .gguf model files available in LYRN-AI's models directory."""
-    models_dir = LYRN_AI_ROOT / "models"
+    models_dir = LYRN_AI_ROOT / "data" / "models"
     if not models_dir.exists():
         return []
     try:
@@ -398,7 +399,7 @@ async def list_models():
 @router.get("/models/inspect")
 async def inspect_model(name: str):
     """Returns metadata about a specific model file."""
-    models_dir = LYRN_AI_ROOT / "models"
+    models_dir = LYRN_AI_ROOT / "data" / "models"
     model_path = models_dir / name
     if not model_path.exists():
         raise HTTPException(404, "Model not found")
@@ -414,7 +415,7 @@ async def inspect_model(name: str):
 @router.delete("/models/delete")
 async def delete_model(name: str):
     """Deletes a model file from the models directory."""
-    models_dir = LYRN_AI_ROOT / "models"
+    models_dir = LYRN_AI_ROOT / "data" / "models"
     model_path = models_dir / name
     if not model_path.exists():
         raise HTTPException(404, "Model not found")
@@ -437,7 +438,7 @@ async def fetch_model(payload: FetchModelPayload):
     Downloads are tracked in global_flags/downloads.json.
     """
     import asyncio, aiohttp
-    models_dir = LYRN_AI_ROOT / "models"
+    models_dir = LYRN_AI_ROOT / "data" / "models"
     models_dir.mkdir(parents=True, exist_ok=True)
 
     filename = payload.filename or payload.url.split("/")[-1]
@@ -581,7 +582,7 @@ async def start_worker():
 
         # Create a log session directory for this worker run
         session_id = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-        session_dir = LYRN_AI_ROOT / "logs" / session_id
+        session_dir = LYRN_AI_ROOT / "data" / "logs" / session_id
         session_dir.mkdir(parents=True, exist_ok=True)
         log_file = session_dir / "chunk_000.jsonl"
 
@@ -777,7 +778,7 @@ async def stream_logs(token: Optional[str] = None):
     Each event is a JSON object: {ts, level, msg}
     The LogViewer connects here for its live view.
     """
-    log_dir = LYRN_AI_ROOT / "logs"
+    log_dir = LYRN_AI_ROOT / "data" / "logs"
 
     async def event_generator():
         current_session: Optional[str] = None
@@ -828,7 +829,7 @@ async def stream_logs(token: Optional[str] = None):
 @router.get("/logs/sessions")
 async def list_log_sessions():
     """Returns sessions as [{id, timestamp}] sorted newest first."""
-    log_dir = LYRN_AI_ROOT / "logs"
+    log_dir = LYRN_AI_ROOT / "data" / "logs"
     if not log_dir.exists():
         return []
     sessions = sorted(
@@ -841,7 +842,7 @@ async def list_log_sessions():
 @router.get("/logs/sessions/{session_id}/chunks")
 async def list_log_chunks(session_id: str):
     """Returns chunks as [{id, index}]."""
-    session_dir = LYRN_AI_ROOT / "logs" / session_id
+    session_dir = LYRN_AI_ROOT / "data" / "logs" / session_id
     if not session_dir.exists():
         raise HTTPException(404, "Session not found")
     chunks = sorted(f.name for f in session_dir.glob("*.jsonl"))
@@ -851,7 +852,7 @@ async def list_log_chunks(session_id: str):
 @router.get("/logs/sessions/{session_id}/chunks/{chunk_id}")
 async def get_log_chunk(session_id: str, chunk_id: str):
     """Returns the chunk content as an array of {ts, level, msg} objects."""
-    chunk_path = LYRN_AI_ROOT / "logs" / session_id / chunk_id
+    chunk_path = LYRN_AI_ROOT / "data" / "logs" / session_id / chunk_id
     if not chunk_path.exists():
         raise HTTPException(404, "Chunk not found")
     entries = []
@@ -870,7 +871,7 @@ async def get_log_chunk(session_id: str, chunk_id: str):
 # AUTOMATION  (jobs, cycles, schedule, scripts)
 # ===========================================================================
 
-AUTOMATION_DIR = LYRN_AI_ROOT / "automation"
+AUTOMATION_DIR = LYRN_AI_ROOT / "data" / "automation"
 
 
 @router.get("/automation/jobs")

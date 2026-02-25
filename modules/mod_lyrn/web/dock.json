@@ -6,6 +6,7 @@
     { "id": "lyrn_models",     "name": "Model Manager",    "icon": "model_training", "file": "/modules/mod_lyrn/apps/ModelManager.html" },
     { "id": "lyrn_controller", "name": "Model Controller", "icon": "tune",           "file": "/modules/mod_lyrn/apps/ModelController.html" },
     { "id": "lyrn_jobs",       "name": "Job Manager",      "icon": "work",           "file": "/modules/mod_lyrn/apps/Job Manager.html" },
-    { "id": "lyrn_log",        "name": "Log Viewer",       "icon": "article",        "file": "/modules/mod_lyrn/apps/LogViewer.html" }
+    { "id": "lyrn_log",        "name": "Log Viewer",       "icon": "article",        "file": "/modules/mod_lyrn/apps/LogViewer.html" },
+    { "id": "core_status",     "name": "Server Status",    "icon": "analytics",      "file": "/modules/ServerStatus.html" }
   ]
 }
