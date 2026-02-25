@@ -391,7 +391,7 @@
                 if(wasNull) refreshAll();
             }
             if (event.data.type === 'CORE_URL_CHANGE') {
-                 CORE_URL = event.data.url.replace(/\/$/, "");
+                 CORE_URL = event.data.url.replace(/\/$/, "") + "/api/modules/mod_lyrn";
                  updateFooterDisplay();
                  if(authToken) refreshAll();
             }
@@ -402,7 +402,7 @@
         // 1. Try Core URL from Dashboard
         const coreUrl = localStorage.getItem('lyrn_core_url');
         if (coreUrl) {
-            CORE_URL = coreUrl.replace(/\/$/, "");
+            CORE_URL = coreUrl.replace(/\/$/, "") + "/api/modules/mod_lyrn";
             console.log("Loaded Core URL from LocalStorage:", CORE_URL);
         } else {
             console.log("Using Default Core URL:", CORE_URL);

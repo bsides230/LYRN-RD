@@ -267,7 +267,7 @@
     document.addEventListener('DOMContentLoaded', () => {
         // Core URL Init
         const stored = localStorage.getItem('lyrn_core_url');
-        if(stored) CORE_URL = stored.replace(/\/$/, "");
+        if(stored) CORE_URL = stored.replace(/\/$/, "") + "/api/modules/mod_lyrn";
 
         if(authToken) initRWIBuilder();
         
@@ -285,7 +285,7 @@
                 if(wasNull) initRWIBuilder();
             }
             if (event.data.type === 'CORE_URL_CHANGE') {
-                CORE_URL = event.data.url.replace(/\/$/, "");
+                CORE_URL = event.data.url.replace(/\/$/, "") + "/api/modules/mod_lyrn";
                 if(authToken) initRWIBuilder();
             }
         });

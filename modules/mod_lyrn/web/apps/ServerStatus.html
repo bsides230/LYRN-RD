@@ -239,7 +239,7 @@
         // Listen for messages
         window.addEventListener('message', (e) => {
             if (e.data.type === 'CORE_URL_CHANGE') {
-                coreUrl = e.data.url;
+                coreUrl = e.data.url.replace(/\/$/, "") + "/api/modules/mod_lyrn";
                 startMonitoring();
             }
             if (e.data.type === 'THEME_CHANGE') {

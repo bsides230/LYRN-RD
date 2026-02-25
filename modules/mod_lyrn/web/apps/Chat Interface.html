@@ -420,7 +420,7 @@
         // 1. Try Core URL from Dashboard (Highest Priority)
         const coreUrl = localStorage.getItem('lyrn_core_url');
         if (coreUrl) {
-            CONFIG.apiUrl = coreUrl.replace(/\/$/, "") + '/api/chat';
+            CONFIG.apiUrl = coreUrl.replace(/\/$/, "") + '/api/modules/mod_lyrn/chat';
             console.log("Loaded Core URL from LocalStorage:", CONFIG.apiUrl);
             updateStatusDisplay();
             return;

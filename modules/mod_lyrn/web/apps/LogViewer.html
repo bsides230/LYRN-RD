@@ -214,7 +214,7 @@
         // Listen for URL updates from parent dashboard
         window.addEventListener('message', (e) => {
             if (e.data.type === 'CORE_URL_CHANGE') {
-                coreUrl = e.data.url;
+                coreUrl = e.data.url.replace(/\/$/, "") + "/api/modules/mod_lyrn";
                 refreshMetadata();
                 if(isLive) connectSSE();
             }
@@ -372,8 +372,8 @@
 
             updateStatus(false, "Connecting...");
 
-            // Append /api/logs
-            let sseUrl = coreUrl.replace(/\/$/, '') + '/api/logs';
+            // Append /logs for SSE stream
+            let sseUrl = coreUrl.replace(/\/$/, '') + '/logs';
             if (authToken) {
                 sseUrl += `?token=${encodeURIComponent(authToken)}`;
             }

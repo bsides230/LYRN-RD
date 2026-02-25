@@ -1626,7 +1626,22 @@
                 btn.innerHTML = `<span class="material-symbols-outlined">${app.icon}</span>`;
                 btn.onclick = (e) => {
                     e.stopPropagation();
-                    createWindow({ id: app.id, name: app.name, icon: app.icon, file: app.file });
+                    const overlayApp = { id: app.id, name: app.name, icon: app.icon, file: app.file };
+                    const instanceId = 'win_' + app.id;
+                    const el = document.getElementById(instanceId);
+                    if (el) {
+                        if (el.style.display === 'none') {
+                            el.style.display = 'flex';
+                            el.style.zIndex = ++zIndexCounter;
+                        } else if (parseInt(el.style.zIndex) === zIndexCounter) {
+                            el.style.display = 'none';
+                        } else {
+                            el.style.zIndex = ++zIndexCounter;
+                        }
+                        updateDockIndicators();
+                    } else {
+                        createWindow(overlayApp);
+                    }
                 };
                 content.appendChild(btn);
             });
