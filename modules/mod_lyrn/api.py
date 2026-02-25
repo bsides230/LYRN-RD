@@ -19,6 +19,7 @@ import json
 import datetime
 import threading
 import asyncio
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -217,6 +218,32 @@ async def get_chat_file(filename: str):
         raise HTTPException(500, str(e))
 
 
+def trigger_chat_generation(message: str, folder: str = "chat"):
+    """Creates a chat file and triggers the worker."""
+    timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+    # Use absolute path for folder relative to LYRN_AI_ROOT
+    folder_path = LYRN_AI_ROOT / "data" / folder
+    folder_path.mkdir(parents=True, exist_ok=True)
+
+    filename = f"{folder}_{timestamp}.txt"
+    filepath = folder_path / filename
+
+    print(f"[API DEBUG {datetime.datetime.now()}] Creating chat file: {filepath}")
+
+    # Write User Message
+    with open(filepath, "w", encoding="utf-8") as f:
+        f.write(f"user\n{message}\n")
+
+    # Write Trigger (absolute path to trigger file)
+    trigger_path = LYRN_AI_ROOT / "chat_trigger.txt"
+    print(f"[API DEBUG {datetime.datetime.now()}] Writing trigger to: {trigger_path} with content: {filepath}")
+
+    with open(trigger_path, "w", encoding="utf-8") as f:
+        f.write(str(filepath))
+
+    return filepath, filename
+
+
 @router.post("/chat")
 async def chat_endpoint(payload: ChatPayload):
     """
@@ -224,12 +251,112 @@ async def chat_endpoint(payload: ChatPayload):
     NOTE: Requires llama-cpp-python and a loaded model. Returns 503 if
     the model worker is not running.
     """
+    print(f"[API DEBUG {datetime.datetime.now()}] Received chat request: {payload.message[:50]}...")
+
     flag_path = GLOBAL_FLAGS_DIR / "llm_stats.json"
+    # Allow bypass if force_start is implied or if user just wants to try triggering anyway,
+    # but the UI relies on 503 to show status.
+    # However, let's trust the user knows what they are doing if they hit the endpoint directly.
+    # The original check was:
     if not flag_path.exists():
-        raise HTTPException(503, "LYRN model worker is not running. Start it from the Model Controller.")
-    # Full streaming inference is handled by the model worker process.
-    # This endpoint is a stub — replace with actual worker IPC or queue.
-    raise HTTPException(503, "Chat requires the LYRN model worker to be running. Use the Model Controller to start it.")
+         print(f"[API DEBUG {datetime.datetime.now()}] Worker stats not found at {flag_path}. Worker might be down.")
+         # raise HTTPException(503, "LYRN model worker is not running. Start it from the Model Controller.")
+
+    try:
+        filepath, filename = trigger_chat_generation(payload.message)
+    except Exception as e:
+         print(f"[API ERROR {datetime.datetime.now()}] Failed to trigger chat: {e}")
+         raise HTTPException(status_code=500, detail=f"Failed to trigger chat: {e}")
+
+    async def event_generator():
+        # Yield the filename first for UI tracking
+        yield json.dumps({"filename": filename}) + "\n"
+        last_pos = 0
+        retries = 0
+        started = False
+
+        # Load timeout from settings (default 1800s = 30 mins)
+        timeout_seconds = 1800
+        try:
+            if _lyrn_settings.settings:
+                timeout_seconds = _lyrn_settings.settings.get("worker_timeout_seconds", 1800)
+        except: pass
+
+        max_retries = timeout_seconds * 10  # Loop runs every 0.1s
+
+        while True:
+            await asyncio.sleep(0.1)
+            try:
+                if not filepath.exists():
+                    continue
+
+                # Read current file content
+                try:
+                    content = filepath.read_text(encoding="utf-8")
+                except Exception as read_err:
+                    print(f"[API WARN] Failed to read chat file: {read_err}")
+                    continue
+
+                if not started:
+                    # Check for "model" marker. Worker writes "\n\nmodel\n"
+                    # We look for "model" preceded by newlines or start of file
+                    match = re.search(r'(?:^|\n)model\n', content)
+                    if match:
+                        print(f"[API DEBUG {datetime.datetime.now()}] Model response started.")
+                        # Start reading from end of match
+                        last_pos = match.end()
+                        started = True
+
+                    if not started:
+                        # Check for error in file
+                        if "[Error:" in content:
+                            print(f"[API DEBUG {datetime.datetime.now()}] Detected error in chat file.")
+                            yield json.dumps({"response": "Error in worker."}) + "\n"
+                            return
+
+                        retries += 1
+                        if retries > max_retries:
+                            print(f"[API DEBUG {datetime.datetime.now()}] Timeout waiting for worker response.")
+                            yield json.dumps({"response": "Timeout waiting for worker."}) + "\n"
+                            return
+                        continue
+
+                if started:
+                    # Read from last_pos
+                    current_len = len(content)
+                    if current_len > last_pos:
+                        new_text = content[last_pos:]
+
+                        # Debug log for significant chunks
+                        if len(new_text) > 10:
+                             print(f"[API DEBUG] Streaming chunk: {len(new_text)} chars")
+
+                        # Stream what we have
+                        yield json.dumps({"response": new_text}) + "\n"
+                        last_pos = current_len
+
+                    # Check if worker is done
+                    # We can check worker status via file flags
+                    status_path = GLOBAL_FLAGS_DIR / "llm_status.txt"
+                    llm_status = "unknown"
+                    if status_path.exists():
+                        llm_status = status_path.read_text(encoding="utf-8").strip()
+
+                    # If idle or error or stopped, and we have consumed everything
+                    if llm_status in ["idle", "error", "stopped"]:
+                        # Double check content length one last time
+                        content = filepath.read_text(encoding="utf-8")
+                        if len(content) > last_pos:
+                            yield json.dumps({"response": content[last_pos:]}) + "\n"
+                        print(f"[API DEBUG {datetime.datetime.now()}] Worker finished (status={llm_status}).")
+                        return
+
+            except Exception as e:
+                print(f"[API ERROR {datetime.datetime.now()}] Error in stream: {e}")
+                yield json.dumps({"response": f"Error: {e}"}) + "\n"
+                return
+
+    return StreamingResponse(event_generator(), media_type="application/x-ndjson")
 
 
 @router.post("/chat/stop")

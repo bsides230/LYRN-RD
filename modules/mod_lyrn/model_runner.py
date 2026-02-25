@@ -1,6 +1,7 @@
 import os
 import sys
 import time
+import datetime
 import json
 import signal
 import threading
@@ -289,6 +290,7 @@ def main():
 def process_request(llm, chat_file_path_str: str, snapshot_loader, delta_manager, chat_manager, settings_manager):
     with model_lock:
         set_llm_status("busy")
+        print(f"[Runner DEBUG {datetime.datetime.now()}] Processing request from: {chat_file_path_str}")
 
         # Cleanup stop trigger
         try:
@@ -298,14 +300,19 @@ def process_request(llm, chat_file_path_str: str, snapshot_loader, delta_manager
 
         chat_file_path = Path(chat_file_path_str)
         if not chat_file_path.exists():
-            print(f"Error: Chat file not found: {chat_file_path}")
+            print(f"[Runner ERROR {datetime.datetime.now()}] Chat file not found: {chat_file_path}")
             set_llm_status("idle")
             return
 
         try:
             # 1. Read User Message from the Triggered File
             # start_lyrn.py writes: user\n{message}\n
-            content = chat_file_path.read_text(encoding='utf-8')
+            try:
+                content = chat_file_path.read_text(encoding='utf-8')
+            except Exception as e:
+                print(f"[Runner ERROR {datetime.datetime.now()}] Failed to read chat file: {e}")
+                set_llm_status("error")
+                return
 
             user_message = ""
             # Check for v4 format first
@@ -319,7 +326,7 @@ def process_request(llm, chat_file_path_str: str, snapshot_loader, delta_manager
                 else:
                     user_message = content.strip()
 
-            print(f"User Message: {user_message[:50]}...")
+            print(f"[Runner DEBUG {datetime.datetime.now()}] User Message extracted: {user_message[:50]}...")
 
             # 2. Build Context (v4 Logic)
             # Master Prompt
@@ -354,7 +361,7 @@ def process_request(llm, chat_file_path_str: str, snapshot_loader, delta_manager
             active_config = settings_manager.settings.get("active", {})
             log_capture_buffer = io.StringIO()
 
-            print(f"[Runner] Generating response... (Use mlock: True, mmap: False)")
+            print(f"[Runner DEBUG {datetime.datetime.now()}] Generating response... (Use mlock: True, mmap: False)")
 
             with contextlib.redirect_stderr(log_capture_buffer):
                 stream = llm.create_chat_completion(
@@ -371,10 +378,11 @@ def process_request(llm, chat_file_path_str: str, snapshot_loader, delta_manager
                 with open(chat_file_path, "a", encoding="utf-8") as f:
                     f.write("\n\nmodel\n")
 
+                    token_count = 0
                     for token_data in stream:
                         # Check stop
                         if os.path.exists(STOP_TRIGGER):
-                            print("[Runner] Stop trigger detected.")
+                            print(f"[Runner DEBUG {datetime.datetime.now()}] Stop trigger detected.")
                             try:
                                 os.remove(STOP_TRIGGER)
                             except: pass
@@ -387,6 +395,7 @@ def process_request(llm, chat_file_path_str: str, snapshot_loader, delta_manager
                             if text:
                                 f.write(text)
                                 f.flush()
+                                token_count += 1
 
             # 5. Parse Metrics from Captured Log
             log_output = log_capture_buffer.getvalue()
@@ -401,7 +410,9 @@ def process_request(llm, chat_file_path_str: str, snapshot_loader, delta_manager
             set_llm_status("idle")
 
         except Exception as e:
-            print(f"Error during generation: {e}")
+            print(f"[Runner ERROR {datetime.datetime.now()}] Error during generation: {e}")
+            import traceback
+            traceback.print_exc()
             try:
                 with open(chat_file_path, "a", encoding="utf-8") as f:
                     f.write(f"\n[Error: {e}]\n")
