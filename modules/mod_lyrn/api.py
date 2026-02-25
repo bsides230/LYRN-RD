@@ -29,7 +29,7 @@ from pydantic import BaseModel
 # ---------------------------------------------------------------------------
 # Path bootstrap — add LYRN-AI to sys.path so its classes can be imported
 # ---------------------------------------------------------------------------
-LYRN_AI_ROOT = Path(__file__).resolve().parent.parent.parent / "LYRN-AI"
+LYRN_AI_ROOT = Path(__file__).resolve().parent
 if str(LYRN_AI_ROOT) not in sys.path:
     sys.path.insert(0, str(LYRN_AI_ROOT))
 
@@ -42,8 +42,9 @@ CHAT_DIR = LYRN_AI_ROOT / "data" / "chat"
 # Lazy-import LYRN-AI managers — fail gracefully if not installed
 _lyrn_available = False
 try:
-    from settings_manager import SettingsManager as LYRNSettings
-    from chat_manager import ChatManager
+    # Use relative imports to avoid conflict with root settings_manager
+    from .settings_manager import SettingsManager as LYRNSettings
+    from .chat_manager import ChatManager
     _lyrn_settings = LYRNSettings()
     _chat_manager = ChatManager(
         chat_dir=str(CHAT_DIR),
@@ -52,6 +53,21 @@ try:
     )
     _lyrn_available = True
     print("[mod_lyrn] LYRN-AI managers loaded successfully.")
+except ImportError as e:
+    # Fallback to sys.path import if relative fails (e.g. if run as script)
+    try:
+        from settings_manager import SettingsManager as LYRNSettings
+        from chat_manager import ChatManager
+        _lyrn_settings = LYRNSettings()
+        _chat_manager = ChatManager(
+            chat_dir=str(CHAT_DIR),
+            settings_manager=_lyrn_settings,
+            role_mappings={"user": "user", "model": "assistant", "assistant": "assistant"}
+        )
+        _lyrn_available = True
+        print("[mod_lyrn] LYRN-AI managers loaded successfully (via sys.path).")
+    except Exception as e2:
+        print(f"[mod_lyrn] Warning: LYRN-AI managers unavailable ({e}, {e2}). Endpoints will return stubs.")
 except Exception as e:
     print(f"[mod_lyrn] Warning: LYRN-AI managers unavailable ({e}). Endpoints will return stubs.")
 
