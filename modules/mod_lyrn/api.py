@@ -17,6 +17,8 @@ import sys
 import os
 import json
 import datetime
+import threading
+import asyncio
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -408,6 +410,8 @@ async def start_worker():
     no command-line arguments are passed, matching the original LYRN-AI behaviour.
     The active model and parameters must already be saved via POST /config/active
     before calling this endpoint.
+    Worker stdout/stderr is captured to LYRN_AI_ROOT/logs/{session}/chunk_000.jsonl
+    so the LogViewer can display it in real time.
     """
     import subprocess
     if not _lyrn_available:
@@ -431,19 +435,57 @@ async def start_worker():
 
     try:
         worker_script = LYRN_AI_ROOT / "model_runner.py"
+
+        # Create a log session directory for this worker run
+        session_id = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        session_dir = LYRN_AI_ROOT / "logs" / session_id
+        session_dir.mkdir(parents=True, exist_ok=True)
+        log_file = session_dir / "chunk_000.jsonl"
+
         # Launch exactly like WorkerController in start_lyrn.py:
         #   [python, "-u", "model_runner.py"]  — no extra arguments
         #   cwd = LYRN_AI_ROOT so relative paths in settings.json resolve correctly
+        #   stdout+stderr merged and captured via PIPE so LogViewer can show output
         proc = subprocess.Popen(
             [sys.executable, "-u", str(worker_script)],
             cwd=str(LYRN_AI_ROOT),
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            bufsize=1,
         )
+
         GLOBAL_FLAGS_DIR.mkdir(parents=True, exist_ok=True)
         pid_path = GLOBAL_FLAGS_DIR / "worker.pid"
         pid_path.write_text(str(proc.pid))
-        return {"success": True, "pid": proc.pid}
+
+        # Background thread: read worker output line-by-line and write as JSONL
+        def _capture_output():
+            try:
+                with open(log_file, "a", encoding="utf-8") as lf:
+                    for line in proc.stdout:
+                        line = line.rstrip("\r\n")
+                        if not line:
+                            continue
+                        level = (
+                            "error"
+                            if any(w in line.lower() for w in ("error", "failed", "exception", "traceback"))
+                            else "info"
+                        )
+                        entry = {
+                            "ts": datetime.datetime.now().isoformat(),
+                            "level": level,
+                            "msg": line,
+                        }
+                        lf.write(json.dumps(entry) + "\n")
+                        lf.flush()
+            except Exception:
+                pass
+
+        t = threading.Thread(target=_capture_output, daemon=True)
+        t.start()
+
+        return {"success": True, "pid": proc.pid, "session": session_id}
     except Exception as e:
         raise HTTPException(500, str(e))
 
@@ -585,30 +627,100 @@ async def load_named_snapshot(payload: SnapshotLoadPayload):
 # LOGS  (streamed from LYRN-AI's disk journal)
 # ===========================================================================
 
+@router.get("/logs")
+async def stream_logs(token: Optional[str] = None):
+    """SSE endpoint that tails the current worker session log in real time.
+
+    Each event is a JSON object: {ts, level, msg}
+    The LogViewer connects here for its live view.
+    """
+    log_dir = LYRN_AI_ROOT / "logs"
+
+    async def event_generator():
+        current_session: Optional[str] = None
+        sent_pos = 0
+        keepalive_counter = 0
+
+        while True:
+            try:
+                if log_dir.exists():
+                    sessions = sorted(
+                        [d.name for d in log_dir.iterdir() if d.is_dir()],
+                        reverse=True,
+                    )
+                    if sessions:
+                        latest = sessions[0]
+                        if latest != current_session:
+                            current_session = latest
+                            sent_pos = 0
+
+                        chunk_file = log_dir / current_session / "chunk_000.jsonl"
+                        if chunk_file.exists():
+                            content = chunk_file.read_text(encoding="utf-8", errors="replace")
+                            tail = content[sent_pos:]
+                            if tail:
+                                for line in tail.splitlines():
+                                    line = line.strip()
+                                    if line:
+                                        yield f"data: {line}\n\n"
+                                sent_pos = len(content)
+            except Exception:
+                pass
+
+            # Send a keepalive comment every ~10 seconds to prevent proxy timeouts
+            keepalive_counter += 1
+            if keepalive_counter >= 33:
+                yield ": keepalive\n\n"
+                keepalive_counter = 0
+
+            await asyncio.sleep(0.3)
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
 @router.get("/logs/sessions")
 async def list_log_sessions():
+    """Returns sessions as [{id, timestamp}] sorted newest first."""
     log_dir = LYRN_AI_ROOT / "logs"
     if not log_dir.exists():
         return []
-    sessions = [d.name for d in log_dir.iterdir() if d.is_dir()]
-    return sorted(sessions)
+    sessions = sorted(
+        [d.name for d in log_dir.iterdir() if d.is_dir()],
+        reverse=True,
+    )
+    return [{"id": s, "timestamp": s} for s in sessions]
 
 
 @router.get("/logs/sessions/{session_id}/chunks")
 async def list_log_chunks(session_id: str):
+    """Returns chunks as [{id, index}]."""
     session_dir = LYRN_AI_ROOT / "logs" / session_id
     if not session_dir.exists():
         raise HTTPException(404, "Session not found")
-    chunks = [f.name for f in session_dir.glob("*.log")]
-    return sorted(chunks)
+    chunks = sorted(f.name for f in session_dir.glob("*.jsonl"))
+    return [{"id": c, "index": i} for i, c in enumerate(chunks)]
 
 
 @router.get("/logs/sessions/{session_id}/chunks/{chunk_id}")
 async def get_log_chunk(session_id: str, chunk_id: str):
+    """Returns the chunk content as an array of {ts, level, msg} objects."""
     chunk_path = LYRN_AI_ROOT / "logs" / session_id / chunk_id
     if not chunk_path.exists():
         raise HTTPException(404, "Chunk not found")
-    return {"content": chunk_path.read_text(encoding="utf-8")}
+    entries = []
+    for line in chunk_path.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            entries.append(json.loads(line))
+        except json.JSONDecodeError:
+            entries.append({"ts": "", "level": "info", "msg": line})
+    return entries
 
 
 # ===========================================================================
