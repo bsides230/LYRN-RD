@@ -319,17 +319,34 @@ async def fetch_model(payload: FetchModelPayload):
             downloads_path.write_text(json.dumps({filename: {"file": filename, "error": str(e), "done": True}}), encoding="utf-8")
 
     asyncio.create_task(_download())
-    return {"success": True, "downloading": filename}
+    return {"success": True, "filename": filename, "downloading": filename}
 
 
 @router.get("/models/downloads")
 async def get_downloads():
-    """Returns current download progress."""
+    """Returns current download progress in frontend-compatible format."""
     downloads_path = GLOBAL_FLAGS_DIR / "downloads.json"
     if not downloads_path.exists():
         return {}
     try:
-        return json.loads(downloads_path.read_text(encoding="utf-8"))
+        raw = json.loads(downloads_path.read_text(encoding="utf-8"))
+        result = {}
+        for fname, d in raw.items():
+            if d.get("done"):
+                status = "error" if d.get("error") else "completed"
+            else:
+                status = "downloading"
+            total = d.get("total", 0)
+            downloaded = d.get("downloaded", 0)
+            pct = round(downloaded / total * 100) if total > 0 else 0
+            result[fname] = {
+                "status": status,
+                "bytes": downloaded,
+                "total": total,
+                "pct": pct,
+                "error": d.get("error"),
+            }
+        return result
     except Exception:
         return {}
 

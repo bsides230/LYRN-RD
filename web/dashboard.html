@@ -1622,8 +1622,9 @@
             apps.forEach(app => {
                 const btn = document.createElement('button');
                 btn.className = 'dock-btn';
+                btn.id = 'btn_' + app.id;
                 btn.title = app.name;
-                btn.innerHTML = `<span class="material-symbols-outlined">${app.icon}</span>`;
+                btn.innerHTML = `<span class="material-symbols-outlined">${app.icon}</span><div class="active-dot"></div>`;
                 btn.onclick = (e) => {
                     e.stopPropagation();
                     const overlayApp = { id: app.id, name: app.name, icon: app.icon, file: app.file };
@@ -1645,6 +1646,9 @@
                 };
                 content.appendChild(btn);
             });
+
+            // Sync running-instance indicators for the new buttons
+            updateDockIndicators();
 
             // Change handle to red close pill
             handle.innerHTML = '<span class="overlay-close-label">close</span>';
