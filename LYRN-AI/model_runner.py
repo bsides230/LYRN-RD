@@ -43,6 +43,7 @@ STOP_TRIGGER = os.path.join(SCRIPT_DIR, "stop_trigger.txt")
 REBUILD_TRIGGER = os.path.join(SCRIPT_DIR, "rebuild_trigger.txt")
 LLM_STATUS_FILE = os.path.join(SCRIPT_DIR, "global_flags", "llm_status.txt")
 STATS_FILE = os.path.join(SCRIPT_DIR, "global_flags", "llm_stats.json")
+LAST_ERROR_FILE = os.path.join(SCRIPT_DIR, "global_flags", "last_error.txt")
 
 def set_llm_status(status: str):
     try:
@@ -58,6 +59,13 @@ def write_stats(stats_data):
             json.dump(stats_data, f)
     except Exception as e:
         print(f"Error writing stats: {e}")
+
+def write_error(error_msg: str):
+    try:
+        with open(LAST_ERROR_FILE, 'w', encoding='utf-8') as f:
+            f.write(error_msg)
+    except Exception as e:
+        print(f"Error writing last error: {e}")
 
 def parse_metrics(log_output: str):
     stats = {}
@@ -104,9 +112,87 @@ def parse_metrics(log_output: str):
         pass
     return stats
 
-def main():
-    print("--- Model Runner Starting (v4 Logic) ---")
+def attempt_load_model(settings_manager):
+    """Attempts to load the model based on current settings."""
+    settings = settings_manager.settings
+    active_config = settings.get("active", {})
+    model_path_setting = active_config.get("model_path", "")
+
+    # Resolve Model Path
+    # 1. Check if absolute
+    # 2. Check relative to configured models_dir
+    # 3. Check relative to CWD
+    # 4. Check relative to script dir
+
+    models_dir = settings.get("paths", {}).get("models", "models")
+
+    resolved_path = None
+
+    if not model_path_setting:
+         print("Warning: No model path configured.")
+         set_llm_status("error")
+         write_error("No model path configured.")
+         return None, None
+
+    # Check absolute
+    if os.path.isabs(model_path_setting) and os.path.exists(model_path_setting):
+        resolved_path = model_path_setting
+
+    # Check relative to configured models dir
+    if not resolved_path:
+        p = os.path.join(models_dir, model_path_setting)
+        # If models_dir is relative, make it absolute to CWD
+        if not os.path.isabs(p):
+            p = os.path.abspath(p)
+        if os.path.exists(p):
+            resolved_path = p
+
+    # Check relative to CWD directly (legacy behavior)
+    if not resolved_path:
+        if os.path.exists(model_path_setting):
+             resolved_path = os.path.abspath(model_path_setting)
+
+    # Check relative to script dir
+    if not resolved_path:
+        p = os.path.join(SCRIPT_DIR, model_path_setting)
+        if os.path.exists(p):
+             resolved_path = p
+
+    if not resolved_path:
+        print(f"Error: Model path not found: {model_path_setting}")
+        print(f"Searched in: Absolute, {models_dir}, CWD, {SCRIPT_DIR}")
+        set_llm_status("error")
+        write_error(f"Model path not found: {model_path_setting}")
+        return None, model_path_setting
+
+    print(f"Loading model: {resolved_path}")
     set_llm_status("loading")
+
+    try:
+        llm = Llama(
+            model_path=resolved_path,
+            n_ctx=active_config.get("n_ctx", 2048),
+            n_threads=active_config.get("n_threads", 4),
+            n_gpu_layers=active_config.get("n_gpu_layers", 0),
+            n_batch=active_config.get("n_batch", 512),
+            use_mlock=True,
+            use_mmap=False,
+            chat_format=active_config.get("chat_format"),
+            add_bos=True,
+            add_eos=True,
+            verbose=True
+        )
+        print("Model loaded successfully.")
+        set_llm_status("idle")
+        return llm, model_path_setting
+    except Exception as e:
+        print(f"Failed to load model: {e}")
+        set_llm_status("error")
+        write_error(f"Failed to load model: {e}")
+        return None, model_path_setting
+
+def main():
+    print("--- Model Runner Starting (v5 Logic) ---")
 
     # 1. Initialize Managers
     settings_manager = SettingsManager()
@@ -129,44 +215,15 @@ def main():
     chat_dir = settings.get("paths", {}).get("chat", "chat")
     chat_manager = ChatManager(chat_dir, settings_manager, role_mappings)
 
-    # 2. Load Model
-    active_config = settings.get("active", {})
-    model_path = active_config.get("model_path", "")
-
-    if not model_path or not os.path.exists(model_path):
-        print(f"Error: Model path not found: {model_path}")
-        set_llm_status("error")
-        return
-
-    print(f"Loading model: {model_path}")
-
-    # Use v4 logic for model loading: use_mlock=True, use_mmap=False
-    try:
-        llm = Llama(
-            model_path=model_path,
-            n_ctx=active_config.get("n_ctx", 2048),
-            n_threads=active_config.get("n_threads", 4),
-            n_gpu_layers=active_config.get("n_gpu_layers", 0),
-            n_batch=active_config.get("n_batch", 512),
-            use_mlock=True,
-            use_mmap=False,
-            chat_format=active_config.get("chat_format"),
-            add_bos=True,
-            add_eos=True,
-            verbose=True
-        )
-        print("Model loaded successfully.")
-        set_llm_status("idle")
-    except Exception as e:
-        print(f"Failed to load model: {e}")
-        set_llm_status("error")
-        return
+    # 2. Initial Model Load Attempt
+    # We do NOT return if this fails. We just loop.
+    llm, loaded_model_setting = attempt_load_model(settings_manager)
 
     # 3. Main Loop
     print(f"Watching for trigger: {TRIGGER_FILE}")
 
     while running:
-        # Check for Rebuild Trigger (Just reloads snapshot into memory)
+        # Check for Rebuild Trigger
         if os.path.exists(REBUILD_TRIGGER):
             print(f"[Runner] Rebuild trigger detected.")
             try:
@@ -175,8 +232,15 @@ def main():
                 settings = settings_manager.settings
                 snapshot_loader.build_master_prompt_from_components()
                 print("[Runner] Snapshot rebuilt.")
+
+                # Check if model config changed or we have no model
+                current_model_setting = settings.get("active", {}).get("model_path", "")
+                if llm is None or current_model_setting != loaded_model_setting:
+                    print("[Runner] Configuration changed or no model loaded. Attempting reload.")
+                    llm, loaded_model_setting = attempt_load_model(settings_manager)
+
             except Exception as e:
-                print(f"[Runner] Error rebuilding snapshot: {e}")
+                print(f"[Runner] Error rebuilding/reloading: {e}")
 
         if os.path.exists(TRIGGER_FILE):
             print(f"[Runner] Trigger detected: {TRIGGER_FILE}")
@@ -188,6 +252,11 @@ def main():
             except Exception:
                 pass
 
+            # Check if we have a model. If not, try loading one last time
+            if llm is None:
+                 print("[Runner] No model loaded. Attempting late load...")
+                 llm, loaded_model_setting = attempt_load_model(settings_manager)
+
             try:
                 with open(TRIGGER_FILE, 'r', encoding='utf-8') as f:
                     chat_file_path_str = f.read().strip()
@@ -197,7 +266,16 @@ def main():
                 except OSError: pass
 
                 if chat_file_path_str:
-                    process_request(llm, chat_file_path_str, snapshot_loader, delta_manager, chat_manager, settings_manager)
+                    if llm:
+                        process_request(llm, chat_file_path_str, snapshot_loader, delta_manager, chat_manager, settings_manager)
+                    else:
+                        print("[Runner] Cannot process request: No model loaded.")
+                        # Write helpful error to chat
+                        try:
+                            with open(chat_file_path_str, "a", encoding="utf-8") as f:
+                                f.write("\n\n[Error: No model loaded. Please configure a valid model path in Settings.]\n")
+                        except: pass
+                        set_llm_status("error")
 
             except Exception as e:
                 print(f"Error processing trigger: {e}")

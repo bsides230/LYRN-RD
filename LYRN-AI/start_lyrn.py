@@ -452,6 +452,9 @@ class SnapshotSaveModel(BaseModel):
 class SnapshotLoadModel(BaseModel):
     filename: str
 
+class ModelDirConfig(BaseModel):
+    path: str
+
 # --- App Setup ---
 
 @asynccontextmanager
@@ -889,10 +892,10 @@ async def chat_endpoint(request: ChatRequest):
 # --- Model & Config Endpoints ---
 
 async def _download_model_task(url: str, filename: str, expected_sha256: Optional[str], max_bytes: int):
-    models_dir = Path("models")
+    models_dir = Path(settings_manager.settings["paths"].get("models", "models"))
     staging_dir = models_dir / "_staging"
-    models_dir.mkdir(exist_ok=True)
-    staging_dir.mkdir(exist_ok=True)
+    models_dir.mkdir(exist_ok=True, parents=True)
+    staging_dir.mkdir(exist_ok=True, parents=True)
 
     part_file = staging_dir / f"{filename}.part"
     final_staging = staging_dir / filename
@@ -1021,7 +1024,7 @@ async def get_active_downloads():
 @app.get("/api/models/list", dependencies=[Depends(verify_token)])
 async def list_models():
     """Lists available models in the models/ directory."""
-    models_dir = Path("models")
+    models_dir = Path(settings_manager.settings["paths"].get("models", "models"))
     if not models_dir.exists():
         return []
 
@@ -1039,7 +1042,7 @@ async def list_models():
 
 @app.get("/api/models/inspect", dependencies=[Depends(verify_token)])
 async def inspect_model(name: str):
-    models_dir = Path("models")
+    models_dir = Path(settings_manager.settings["paths"].get("models", "models"))
     f = models_dir / os.path.basename(name)
 
     if not f.exists() or not f.is_file():
@@ -1068,7 +1071,7 @@ async def inspect_model(name: str):
 
 @app.delete("/api/models/delete", dependencies=[Depends(verify_token)])
 async def delete_model(name: str):
-    models_dir = Path("models")
+    models_dir = Path(settings_manager.settings["paths"].get("models", "models"))
     filename = os.path.basename(name)
 
     if filename == "_staging":
@@ -1087,6 +1090,49 @@ async def delete_model(name: str):
         return {"ok": True}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/config/models_dir", dependencies=[Depends(verify_token)])
+async def get_models_dir():
+    """Gets the current models directory path."""
+    if not settings_manager.settings:
+        settings_manager.load_or_detect_first_boot()
+    return {"path": settings_manager.settings["paths"].get("models", "models")}
+
+@app.post("/api/config/models_dir", dependencies=[Depends(verify_token)])
+async def set_models_dir(config: ModelDirConfig):
+    """Sets the models directory path."""
+    if not settings_manager.settings:
+        settings_manager.load_or_detect_first_boot()
+
+    new_path = config.path.strip()
+    if not new_path:
+        raise HTTPException(status_code=400, detail="Path cannot be empty")
+
+    # Resolve path if possible/needed (but settings manager handles absolute path conversion logic)
+    # We store what the user gives us, letting SettingsManager handle the absolute/relative logic for runtime
+    if not os.path.isabs(new_path):
+        # Store as absolute for runtime
+        abs_path = os.path.join(os.getcwd(), new_path)
+    else:
+        abs_path = new_path
+
+    settings_manager.settings["paths"]["models"] = abs_path
+
+    # Save settings (which converts back to relative if applicable)
+    settings_manager.save_settings()
+
+    # Ensure directory exists
+    try:
+        os.makedirs(abs_path, exist_ok=True)
+    except Exception as e:
+        return {"success": False, "message": f"Path saved, but could not create directory: {e}"}
+
+    # Trigger worker rebuild to pick up new path?
+    # The worker reloads settings on rebuild_trigger.
+    with open("rebuild_trigger.txt", "w", encoding='utf-8') as f:
+        f.write("rebuild")
+
+    return {"success": True, "message": "Models directory updated."}
 
 @app.get("/api/config/presets", dependencies=[Depends(verify_token)])
 async def get_presets():

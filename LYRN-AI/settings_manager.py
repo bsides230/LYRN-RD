@@ -47,6 +47,14 @@ class SettingsManager:
                     self.settings = data.get('settings', {})
                     self.ui_settings.update(data.get('ui_settings', {}))
 
+                # Ensure 'paths' exists
+                if "paths" not in self.settings:
+                    self.settings["paths"] = {}
+
+                # Default models path if missing
+                if "models" not in self.settings["paths"]:
+                    self.settings["paths"]["models"] = "models"
+
                 # Resolve relative paths for the current session
                 if "paths" in self.settings:
                     for key, path in self.settings["paths"].items():
@@ -85,7 +93,8 @@ class SettingsManager:
                 "chat_dir": "chat",
                 "chat_parsed_dir": "chat_parsed",
                 "audit_dir": "automation/job_audit",
-                "metrics_logs": "metrics_logs"
+                "metrics_logs": "metrics_logs",
+                "models": "models"
             }
             self.settings["paths"] = default_paths
             self.save_settings() # This saves the file with relative paths
@@ -132,7 +141,8 @@ class SettingsManager:
                 "chat_dir": "",
                 "chat_parsed_dir": "",
                 "audit_dir": "",
-                "metrics_logs": ""
+                "metrics_logs": "",
+                "models": ""
             }
         }
 
@@ -148,8 +158,22 @@ class SettingsManager:
                 "ui_settings": self.ui_settings
             }
 
+            # When saving, if paths are absolute and match SCRIPT_DIR, make them relative
+            # This is tricky because self.settings currently holds absolute paths for the session.
+            # We need to create a copy for saving that restores relative paths.
+
+            save_data = json.loads(json.dumps(data)) # Deep copy
+            if "settings" in save_data and "paths" in save_data["settings"]:
+                for key, path in save_data["settings"]["paths"].items():
+                    if path and os.path.isabs(path) and path.startswith(SCRIPT_DIR):
+                        try:
+                            rel_path = os.path.relpath(path, SCRIPT_DIR)
+                            save_data["settings"]["paths"][key] = rel_path
+                        except ValueError:
+                            pass # Keep absolute if on different drive
+
             with open(SETTINGS_PATH, 'w', encoding='utf-8') as f:
-                json.dump(data, f, indent=2, ensure_ascii=False)
+                json.dump(save_data, f, indent=2, ensure_ascii=False)
 
             if settings:
                 self.settings = settings

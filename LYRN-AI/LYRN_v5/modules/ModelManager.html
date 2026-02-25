@@ -150,12 +150,20 @@
         .status-msg { color: var(--brand-purple); }
         .status-msg.error { color: var(--error-color); }
 
+        /* SETTINGS LINK */
+        .settings-link {
+            color: var(--text-dim);
+            cursor: pointer;
+            text-decoration: underline;
+        }
+
     </style>
 </head>
 <body>
 
     <header>
         <h2>Model Manager</h2>
+        <span class="settings-link" onclick="toggleSettings()">Settings</span>
     </header>
 
     <div class="main-container">
@@ -172,6 +180,23 @@
 
         <!-- RIGHT: CONTENT -->
         <div class="content">
+
+             <!-- SETTINGS PANEL (Togglable) -->
+            <div class="panel-section" id="settings-panel" style="display:none; border-color: var(--brand-purple);">
+                <div class="section-title">
+                    <span>Configuration</span>
+                    <button onclick="toggleSettings()">Close</button>
+                </div>
+
+                <label style="font-size:11px; color:var(--text-dim); display:block; margin-bottom:4px;">Models Directory</label>
+                <div style="display:flex; gap:10px;">
+                    <input type="text" id="inp-models-dir" placeholder="models" />
+                    <button class="primary" onclick="saveSettings()">Save & Reload</button>
+                </div>
+                <div style="font-size:10px; color:var(--text-dim); margin-top:5px;">
+                    Can be a relative path (e.g. "models") or absolute path. Changing this will trigger a system reload.
+                </div>
+            </div>
 
             <!-- INSPECT -->
             <div class="panel-section" id="inspect-panel" style="display:none;">
@@ -238,19 +263,27 @@
             detHash: document.getElementById('det-hash'),
             status: document.getElementById('status-text'),
             btnHash: document.getElementById('btn-hash'),
-            btnDl: document.getElementById('btn-dl')
+            btnDl: document.getElementById('btn-dl'),
+            settingsPanel: document.getElementById('settings-panel'),
+            inpModelsDir: document.getElementById('inp-models-dir')
         };
 
         // Init
         window.addEventListener('message', (e) => {
             if (e.data.type === 'CORE_URL_CHANGE') {
                 coreUrl = e.data.url;
-                if(authToken) fetchList();
+                if(authToken) {
+                    fetchList();
+                    fetchSettings();
+                }
             }
             if (e.data.type === 'TOKEN_UPDATE') {
                 const wasNull = !authToken;
                 authToken = e.data.token;
-                if(wasNull) fetchList();
+                if(wasNull) {
+                    fetchList();
+                    fetchSettings();
+                }
             }
             if (e.data.type === 'THEME_CHANGE') {
                 document.body.setAttribute('data-theme', e.data.theme);
@@ -265,6 +298,7 @@
         document.addEventListener('DOMContentLoaded', () => {
             if(authToken) {
                 fetchList();
+                fetchSettings();
                 startDownloadPolling();
             }
         });
@@ -296,6 +330,62 @@
                 setStatus("Ready");
             } catch (e) {
                 setStatus(e.message, 'error');
+            }
+        }
+
+        async function fetchSettings() {
+             if(!authToken) return;
+             try {
+                const res = await fetch(`${coreUrl}/api/config/models_dir`, {
+                    headers: authToken ? { 'X-Token': authToken } : {}
+                });
+                if(res.ok) {
+                    const data = await res.json();
+                    els.inpModelsDir.value = data.path;
+                }
+             } catch(e) {
+                 console.error("Failed to load settings", e);
+             }
+        }
+
+        function toggleSettings() {
+            const isVisible = els.settingsPanel.style.display !== 'none';
+            els.settingsPanel.style.display = isVisible ? 'none' : 'block';
+            if(!isVisible) fetchSettings();
+        }
+
+        async function saveSettings() {
+            const newPath = els.inpModelsDir.value.trim();
+            if(!newPath) {
+                setStatus("Path cannot be empty", "error");
+                return;
+            }
+
+            setStatus("Saving settings...");
+            try {
+                const res = await fetch(`${coreUrl}/api/config/models_dir`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Token': authToken
+                    },
+                    body: JSON.stringify({ path: newPath })
+                });
+
+                const data = await res.json();
+                if(!res.ok) throw new Error(data.detail || "Failed to save");
+
+                if(data.success) {
+                    setStatus("Settings saved. Reloading list...", "normal");
+                    setTimeout(() => {
+                         fetchList();
+                         toggleSettings(); // Close panel
+                    }, 1000);
+                } else {
+                    throw new Error(data.message);
+                }
+            } catch(e) {
+                setStatus("Error: " + e.message, "error");
             }
         }
 
