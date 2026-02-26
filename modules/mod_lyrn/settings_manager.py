@@ -65,6 +65,7 @@ class SettingsManager:
                 self.ensure_automation_flag()
                 self.ensure_next_job_flag()
                 self.ensure_llm_status_flag()
+                self.ensure_models_dir()
             except Exception as e:
                 print(f"Error loading settings: {e}. Assuming first boot.")
                 self.first_boot = True
@@ -107,6 +108,22 @@ class SettingsManager:
             self.ensure_automation_flag()
             self.ensure_next_job_flag()
             self.ensure_llm_status_flag()
+            self.ensure_models_dir()
+
+    def ensure_models_dir(self):
+        """Ensure module-local models directory exists and path is normalized."""
+        if not self.settings:
+            return
+
+        if "paths" not in self.settings:
+            self.settings["paths"] = {}
+
+        models_path = self.settings["paths"].get("models") or "data/models"
+        if not os.path.isabs(models_path):
+            models_path = os.path.join(SCRIPT_DIR, models_path)
+
+        self.settings["paths"]["models"] = models_path
+        os.makedirs(models_path, exist_ok=True)
 
     def create_empty_settings_structure(self) -> dict:
         """Create empty settings structure for first boot"""

@@ -31,3 +31,18 @@
 ### Logging
 - No logging channels were removed.
 - Existing frontend error paths and status logs remain unchanged; only token-source lookup/persistence behavior was updated.
+
+## Updates - 2026-02-26 (Model path + auth simplification)
+
+### Model pathing hardening
+- Normalized model directory handling to module-local `modules/mod_lyrn/data/models` and ensured it is auto-created when settings load.
+- Updated LYRN API model-directory resolution to a single helper that resolves configured path safely and always creates the directory if missing.
+- Simplified model path resolution in worker/API path checks to prioritize module-root-aware paths and avoid CWD-dependent misses.
+
+### Auth behavior alignment
+- Removed LYRN module-specific alternate token key usage and aligned LYRN apps back to the same token pattern used by other modules (`lyrn_admin_token`) under dashboard global auth.
+- Removed extra dashboard writes/reads for alternate token key so auth flow stays single-path and predictable.
+
+### Logging
+- Kept existing logging behavior and messages intact while adding path resolution consistency.
+- Added no new verbose logging noise; existing error output remains focused on missing/invalid model paths.
