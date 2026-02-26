@@ -20,11 +20,19 @@ if hasattr(sys.stderr, 'reconfigure'):
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from llama_cpp import Llama
-from settings_manager import SettingsManager
-from snapshot_loader import SnapshotLoader
-from delta_manager import DeltaManager
-from chat_manager import ChatManager
-from automation_controller import AutomationController
+
+try:
+    from .settings_manager import SettingsManager
+    from .snapshot_loader import SnapshotLoader
+    from .delta_manager import DeltaManager
+    from .chat_manager import ChatManager
+    from .automation_controller import AutomationController
+except ImportError:
+    from settings_manager import SettingsManager
+    from snapshot_loader import SnapshotLoader
+    from delta_manager import DeltaManager
+    from chat_manager import ChatManager
+    from automation_controller import AutomationController
 
 # Global flag for clean shutdown
 running = True

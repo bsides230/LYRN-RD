@@ -7,7 +7,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import List, Optional, Dict, Any
 
-from file_lock import SimpleFileLock
+try:
+    from ...file_lock import SimpleFileLock
+except ImportError:
+    from file_lock import SimpleFileLock
 
 @dataclass
 class Schedule:
@@ -24,8 +27,9 @@ class Schedule:
 class SchedulerManager:
     """Manages the loading, saving, and manipulation of scheduled jobs."""
 
-    def __init__(self, schedules_path: str = "automation/schedules.json"):
-        self.schedules_path = Path(schedules_path)
+    def __init__(self, schedules_path: str = None):
+        base_dir = Path(__file__).resolve().parent
+        self.schedules_path = Path(schedules_path) if schedules_path else base_dir / "schedules.json"
         self.schedules_lock_path = self.schedules_path.with_suffix(f"{self.schedules_path.suffix}.lock")
         self.schedules_path.parent.mkdir(parents=True, exist_ok=True)
         if not self.schedules_path.exists():
