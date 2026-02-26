@@ -2,8 +2,12 @@ import os
 import json
 from pathlib import Path
 from typing import Optional, List, Dict
-from settings_manager import SettingsManager
-from automation_controller import AutomationController
+try:
+    from .settings_manager import SettingsManager
+    from .automation_controller import AutomationController
+except ImportError:
+    from settings_manager import SettingsManager
+    from automation_controller import AutomationController
 
 # Script directory
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -14,7 +18,7 @@ class SnapshotLoader:
     def __init__(self, settings_manager: SettingsManager, automation_controller: AutomationController):
         self.settings_manager = settings_manager
         self.automation_controller = automation_controller
-        self.build_prompt_dir = os.path.join(SCRIPT_DIR, "build_prompt")
+        self.build_prompt_dir = os.path.join(SCRIPT_DIR, "data", "build_prompt")
         self.master_prompt_path = os.path.join(self.build_prompt_dir, "master_prompt.txt")
         self.config_path = os.path.join(self.build_prompt_dir, "builder_config.json")
         self.prompt_order_path = os.path.join(self.build_prompt_dir, "prompt_order.json")

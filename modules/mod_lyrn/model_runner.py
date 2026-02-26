@@ -20,11 +20,19 @@ if hasattr(sys.stderr, 'reconfigure'):
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from llama_cpp import Llama
-from settings_manager import SettingsManager
-from snapshot_loader import SnapshotLoader
-from delta_manager import DeltaManager
-from chat_manager import ChatManager
-from automation_controller import AutomationController
+
+try:
+    from .settings_manager import SettingsManager
+    from .snapshot_loader import SnapshotLoader
+    from .delta_manager import DeltaManager
+    from .chat_manager import ChatManager
+    from .automation_controller import AutomationController
+except ImportError:
+    from settings_manager import SettingsManager
+    from snapshot_loader import SnapshotLoader
+    from delta_manager import DeltaManager
+    from chat_manager import ChatManager
+    from automation_controller import AutomationController
 
 # Global flag for clean shutdown
 running = True
@@ -117,17 +125,11 @@ def attempt_load_model(settings_manager):
     """Attempts to load the model based on current settings."""
     settings = settings_manager.settings
     active_config = settings.get("active", {})
-    model_path_setting = active_config.get("model_path", "")
+    model_path_setting = active_config.get("model_path", "").strip()
 
-    # Resolve Model Path
-    # 1. Check if absolute
-    # 2. Check relative to configured models_dir
-    # 3. Check relative to CWD
-    # 4. Check relative to script dir
-
-    models_dir = settings.get("paths", {}).get("models", "models")
-
-    resolved_path = None
+    models_dir = os.path.join(SCRIPT_DIR, "data", "models")
+    os.makedirs(models_dir, exist_ok=True)
+    settings.setdefault("paths", {})["models"] = models_dir
 
     if not model_path_setting:
          print("Warning: No model path configured.")
@@ -135,54 +137,31 @@ def attempt_load_model(settings_manager):
          write_error("No model path configured.")
          return None, None
 
-    # Check absolute
-    if os.path.isabs(model_path_setting) and os.path.exists(model_path_setting):
-        resolved_path = model_path_setting
+    raw = model_path_setting.replace('\\', '/').lstrip('./')
 
-    # Check relative to configured models dir
-    if not resolved_path:
-        # Avoid double-joining if model_path_setting already includes the models_dir
-        # e.g., models_dir="data/models" and model_path="data/models/file.gguf"
-        clean_model_path = model_path_setting
-        if models_dir and model_path_setting.startswith(models_dir):
-             try:
-                # If path starts with the dir, use it as is (relative to root)
-                clean_model_path = model_path_setting
-             except Exception: pass
-        else:
-             # Otherwise join them
-             clean_model_path = os.path.join(models_dir, model_path_setting)
+    if os.path.isabs(raw):
+        resolved_path = raw if os.path.exists(raw) else None
+    else:
+        if raw.startswith("data/models/"):
+            raw = raw[len("data/models/"):]
+        elif raw.startswith("models/"):
+            raw = raw[len("models/"):]
 
-        p = clean_model_path
-        # If models_dir is relative, make it absolute to CWD
-        if not os.path.isabs(p):
-            p = os.path.abspath(p)
-        if os.path.exists(p):
-            resolved_path = p
+        candidates = [
+            os.path.join(models_dir, raw),
+            os.path.join(models_dir, os.path.basename(raw)),
+        ]
 
-        # Fallback: if the "intelligent join" failed, try the simple join anyway
-        # just in case the model file IS actually in a subdir named that way
-        if not resolved_path:
-             p2 = os.path.join(models_dir, model_path_setting)
-             if not os.path.isabs(p2):
-                 p2 = os.path.abspath(p2)
-             if os.path.exists(p2):
-                 resolved_path = p2
-
-    # Check relative to CWD directly (legacy behavior)
-    if not resolved_path:
-        if os.path.exists(model_path_setting):
-             resolved_path = os.path.abspath(model_path_setting)
-
-    # Check relative to script dir
-    if not resolved_path:
-        p = os.path.join(SCRIPT_DIR, model_path_setting)
-        if os.path.exists(p):
-             resolved_path = p
+        resolved_path = None
+        for c in candidates:
+            c_abs = os.path.abspath(c)
+            if os.path.exists(c_abs):
+                resolved_path = c_abs
+                break
 
     if not resolved_path:
         print(f"Error: Model path not found: {model_path_setting}")
-        print(f"Searched in: Absolute, {models_dir}, CWD, {SCRIPT_DIR}")
+        print(f"Searched in fixed module models_dir={models_dir}")
         set_llm_status("error")
         write_error(f"Model path not found: {model_path_setting}")
         return None, model_path_setting

@@ -8,7 +8,14 @@ import datetime
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional, Dict, Any, List
-from file_lock import SimpleFileLock
+
+try:
+    from .file_lock import SimpleFileLock
+except ImportError:
+    from file_lock import SimpleFileLock
+
+SCRIPT_DIR = Path(__file__).resolve().parent
+DATA_DIR = SCRIPT_DIR / "data"
 
 @dataclass
 class Job:
@@ -25,12 +32,12 @@ class AutomationController:
     Manages the definition, queuing, and execution of automated jobs by
     reading from and writing to a shared job_queue.json file.
     """
-    def __init__(self, job_definitions_path: str = "automation/jobs", queue_path: str = "automation/job_queue.json"):
-        self.job_definitions_path = Path(job_definitions_path)
-        self.queue_path = Path(queue_path)
+    def __init__(self, job_definitions_path: str = None, queue_path: str = None):
+        self.job_definitions_path = Path(job_definitions_path) if job_definitions_path else DATA_DIR / "automation" / "jobs"
+        self.queue_path = Path(queue_path) if queue_path else DATA_DIR / "automation" / "job_queue.json"
         self.queue_lock_path = self.queue_path.with_suffix(f"{self.queue_path.suffix}.lock")
-        self.history_path = Path("automation/job_history.json")
-        self.scripts_path = Path("automation/job_scripts")
+        self.history_path = DATA_DIR / "automation" / "job_history.json"
+        self.scripts_path = DATA_DIR / "automation" / "job_scripts"
         self.job_definitions = {}
         self._load_job_definitions()
         # Ensure the queue file exists

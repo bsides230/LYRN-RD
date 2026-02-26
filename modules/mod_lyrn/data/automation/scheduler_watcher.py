@@ -1,18 +1,20 @@
 import sys
 import time
 from pathlib import Path
-import os
 
-# Add the parent directory to the Python path to allow for package-like imports
-SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-sys.path.append(os.path.dirname(SCRIPT_DIR))
+SCRIPT_DIR = Path(__file__).resolve().parent
+MODULE_ROOT = SCRIPT_DIR.parents[1]
+if str(MODULE_ROOT) not in sys.path:
+    sys.path.append(str(MODULE_ROOT))
+if str(SCRIPT_DIR) not in sys.path:
+    sys.path.append(str(SCRIPT_DIR))
 
 try:
-    from automation.scheduler_manager import SchedulerManager
+    from scheduler_manager import SchedulerManager
     from automation_controller import AutomationController
     from file_lock import SimpleFileLock
 except ImportError as e:
-    print(f"Error: Could not import necessary modules. Make sure the script is run from the project's root directory or the parent directory is in the Python path.")
+    print(f"Error: Could not import necessary modules from module root: {MODULE_ROOT}")
     print(f"Details: {e}")
     sys.exit(1)
 
@@ -22,7 +24,7 @@ def main():
     Continuously checks for due schedules and adds them to the job queue.
     Ensures that only one instance of the watcher is running at a time.
     """
-    watcher_lock_path = Path(SCRIPT_DIR) / "scheduler_watcher.lock"
+    watcher_lock_path = SCRIPT_DIR / "scheduler_watcher.lock"
 
     try:
         # Use a timeout of 0 to exit immediately if another instance is running

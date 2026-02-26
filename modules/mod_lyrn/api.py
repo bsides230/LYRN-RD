@@ -376,37 +376,18 @@ async def stop_chat():
 # MODELS
 # ===========================================================================
 
+
+def _get_models_dir() -> Path:
+    """Return fixed module-local models directory, creating it if missing."""
+    models_dir = LYRN_AI_ROOT / "data" / "models"
+    models_dir.mkdir(parents=True, exist_ok=True)
+    return models_dir
+
+
 @router.get("/models/list")
 async def list_models():
     """Lists .gguf model files available in LYRN-AI's models directory."""
-    models_dir = LYRN_AI_ROOT / "data" / "models"
-    try:
-        # Respect configured models directory if available
-        if _lyrn_available:
-             if not _lyrn_settings.settings:
-                _lyrn_settings.load_or_detect_first_boot()
-             conf_models = _lyrn_settings.settings.get("paths", {}).get("models")
-             if conf_models:
-                 # Check if absolute path or relative to ROOT
-                 p = Path(conf_models)
-                 if not p.is_absolute():
-                     p = LYRN_AI_ROOT / conf_models
-                 if p.exists():
-                     models_dir = p
-                 else:
-                     # Create if configured but missing
-                     try:
-                         p.mkdir(parents=True, exist_ok=True)
-                         models_dir = p
-                     except Exception: pass
-    except Exception as e:
-        print(f"[API ERROR] Failed to resolve models dir: {e}")
-
-    if not models_dir.exists():
-        try:
-            models_dir.mkdir(parents=True, exist_ok=True)
-        except Exception:
-            return []
+    models_dir = _get_models_dir()
     try:
         models = []
         for f in models_dir.glob("*.gguf"):
@@ -424,20 +405,7 @@ async def list_models():
 @router.get("/models/inspect")
 async def inspect_model(name: str):
     """Returns metadata about a specific model file."""
-    models_dir = LYRN_AI_ROOT / "data" / "models"
-    try:
-        if _lyrn_available:
-             if not _lyrn_settings.settings:
-                _lyrn_settings.load_or_detect_first_boot()
-             conf_models = _lyrn_settings.settings.get("paths", {}).get("models")
-             if conf_models:
-                 p = Path(conf_models)
-                 if not p.is_absolute():
-                     p = LYRN_AI_ROOT / conf_models
-                 if p.exists():
-                     models_dir = p
-    except Exception: pass
-
+    models_dir = _get_models_dir()
     model_path = models_dir / name
     if not model_path.exists():
         raise HTTPException(404, "Model not found")
@@ -453,7 +421,7 @@ async def inspect_model(name: str):
 @router.delete("/models/delete")
 async def delete_model(name: str):
     """Deletes a model file from the models directory."""
-    models_dir = LYRN_AI_ROOT / "data" / "models"
+    models_dir = _get_models_dir()
     model_path = models_dir / name
     if not model_path.exists():
         raise HTTPException(404, "Model not found")
@@ -476,8 +444,7 @@ async def fetch_model(payload: FetchModelPayload):
     Downloads are tracked in global_flags/downloads.json.
     """
     import asyncio, aiohttp
-    models_dir = LYRN_AI_ROOT / "data" / "models"
-    models_dir.mkdir(parents=True, exist_ok=True)
+    models_dir = _get_models_dir()
 
     filename = payload.filename or payload.url.split("/")[-1]
     dest = models_dir / filename
@@ -585,58 +552,32 @@ async def worker_status():
 
 
 def _resolve_model_path_logic(model_path_str: str) -> Optional[str]:
-    """
-    Replicates model_runner.py path resolution logic exactly.
-    Returns absolute path string if found, else None.
-    """
+    """Resolve model path strictly against module-local data/models."""
     if not model_path_str:
         return None
 
-    resolved_path = None
+    raw = model_path_str.strip().replace('\\', '/')
+    models_dir = _get_models_dir()
 
-    # Get models_dir from settings (should be absolute if SettingsManager loaded correctly)
-    models_dir_conf = _lyrn_settings.settings.get("paths", {}).get("models", "data/models")
+    if os.path.isabs(raw):
+        p = Path(raw)
+        return str(p) if p.exists() and p.is_file() else None
 
-    # 1. Check absolute
-    if os.path.isabs(model_path_str) and os.path.exists(model_path_str):
-        resolved_path = model_path_str
+    normalized = raw.lstrip('./')
+    if normalized.startswith('data/models/'):
+        normalized = normalized[len('data/models/'):]
+    elif normalized.startswith('models/'):
+        normalized = normalized[len('models/'):]
 
-    # 2. Check relative to configured models dir (Smart Join)
-    if not resolved_path:
-        # Avoid double-joining if model_path_str already starts with models_dir
-        if models_dir_conf and model_path_str.startswith(models_dir_conf):
-             try:
-                clean_model_path = model_path_str
-                # Check this path. If relative, it must be relative to LYRN_AI_ROOT (CWD)
-                p = clean_model_path
-                if not os.path.isabs(p):
-                    p = os.path.abspath(os.path.join(str(LYRN_AI_ROOT), p))
+    candidate_paths = [models_dir / normalized]
+    # Also allow plain filename fallback if nested prefix was supplied unexpectedly
+    candidate_paths.append(models_dir / Path(normalized).name)
 
-                if os.path.exists(p):
-                    resolved_path = p
-             except Exception: pass
+    for c in candidate_paths:
+        if c.exists() and c.is_file():
+            return str(c.resolve())
 
-        # Fallback to simple join (Standard behavior or if smart join failed)
-        if not resolved_path:
-             p2 = os.path.join(models_dir_conf, model_path_str)
-             if not os.path.isabs(p2):
-                 p2 = os.path.abspath(os.path.join(str(LYRN_AI_ROOT), p2))
-             if os.path.exists(p2):
-                 resolved_path = p2
-
-    # 3. Check relative to CWD directly (LYRN_AI_ROOT)
-    if not resolved_path:
-        p = os.path.join(str(LYRN_AI_ROOT), model_path_str)
-        if os.path.exists(p):
-             resolved_path = os.path.abspath(p)
-
-    # 4. Check relative to SCRIPT_DIR (LYRN_AI_ROOT)
-    if not resolved_path:
-        p = os.path.join(str(LYRN_AI_ROOT), model_path_str)
-        if os.path.exists(p):
-             resolved_path = p
-
-    return resolved_path
+    return None
 
 
 @router.post("/system/start_worker")

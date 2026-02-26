@@ -371,7 +371,7 @@
         selectedDateForModal: null
     };
 
-    let authToken = localStorage.getItem('lyrn_admin_token') || null;
+    let authToken = localStorage.getItem('admin_token') || 'NO_AUTH';
 
     document.addEventListener('DOMContentLoaded', () => {
         loadConfig();
