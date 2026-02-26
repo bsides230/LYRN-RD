@@ -378,21 +378,8 @@ async def stop_chat():
 
 
 def _get_models_dir() -> Path:
-    """Return module-local models directory, creating it if missing."""
+    """Return fixed module-local models directory, creating it if missing."""
     models_dir = LYRN_AI_ROOT / "data" / "models"
-    try:
-        if _lyrn_available:
-            if not _lyrn_settings.settings:
-                _lyrn_settings.load_or_detect_first_boot()
-            conf_models = _lyrn_settings.settings.get("paths", {}).get("models")
-            if conf_models:
-                p = Path(conf_models)
-                if not p.is_absolute():
-                    p = LYRN_AI_ROOT / conf_models
-                models_dir = p
-    except Exception as e:
-        print(f"[API WARN] Failed resolving configured models dir: {e}")
-
     models_dir.mkdir(parents=True, exist_ok=True)
     return models_dir
 
@@ -565,31 +552,30 @@ async def worker_status():
 
 
 def _resolve_model_path_logic(model_path_str: str) -> Optional[str]:
-    """Resolve model path from active config against module-local models directory."""
+    """Resolve model path strictly against module-local data/models."""
     if not model_path_str:
         return None
 
-    model_path_str = model_path_str.strip()
+    raw = model_path_str.strip().replace('\\', '/')
     models_dir = _get_models_dir()
 
-    candidates = []
-    if os.path.isabs(model_path_str):
-        candidates.append(Path(model_path_str))
-    else:
-        candidates.append(models_dir / model_path_str)
-        candidates.append(LYRN_AI_ROOT / model_path_str)
-        candidates.append(Path(model_path_str).resolve())
+    if os.path.isabs(raw):
+        p = Path(raw)
+        return str(p) if p.exists() and p.is_file() else None
 
-    if model_path_str.startswith("data/models"):
-        candidates.append((LYRN_AI_ROOT / model_path_str).resolve())
+    normalized = raw.lstrip('./')
+    if normalized.startswith('data/models/'):
+        normalized = normalized[len('data/models/'):]
+    elif normalized.startswith('models/'):
+        normalized = normalized[len('models/'):]
 
-    for candidate in candidates:
-        try:
-            c = candidate.resolve()
-        except Exception:
-            c = candidate
+    candidate_paths = [models_dir / normalized]
+    # Also allow plain filename fallback if nested prefix was supplied unexpectedly
+    candidate_paths.append(models_dir / Path(normalized).name)
+
+    for c in candidate_paths:
         if c.exists() and c.is_file():
-            return str(c)
+            return str(c.resolve())
 
     return None
 

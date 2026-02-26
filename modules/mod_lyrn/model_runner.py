@@ -127,10 +127,9 @@ def attempt_load_model(settings_manager):
     active_config = settings.get("active", {})
     model_path_setting = active_config.get("model_path", "").strip()
 
-    models_dir = settings.get("paths", {}).get("models", os.path.join(SCRIPT_DIR, "data", "models"))
-    if not os.path.isabs(models_dir):
-        models_dir = os.path.join(SCRIPT_DIR, models_dir)
+    models_dir = os.path.join(SCRIPT_DIR, "data", "models")
     os.makedirs(models_dir, exist_ok=True)
+    settings.setdefault("paths", {})["models"] = models_dir
 
     if not model_path_setting:
          print("Warning: No model path configured.")
@@ -138,29 +137,31 @@ def attempt_load_model(settings_manager):
          write_error("No model path configured.")
          return None, None
 
-    candidates = []
+    raw = model_path_setting.replace('\\', '/').lstrip('./')
 
-    if os.path.isabs(model_path_setting):
-        candidates.append(model_path_setting)
+    if os.path.isabs(raw):
+        resolved_path = raw if os.path.exists(raw) else None
     else:
-        candidates.append(os.path.join(models_dir, model_path_setting))
-        candidates.append(os.path.join(SCRIPT_DIR, model_path_setting))
-        candidates.append(os.path.abspath(model_path_setting))
+        if raw.startswith("data/models/"):
+            raw = raw[len("data/models/"):]
+        elif raw.startswith("models/"):
+            raw = raw[len("models/"):]
 
-    # If user set a full path that starts with models_dir as relative text
-    if model_path_setting.startswith("data/models"):
-        candidates.append(os.path.join(SCRIPT_DIR, model_path_setting))
+        candidates = [
+            os.path.join(models_dir, raw),
+            os.path.join(models_dir, os.path.basename(raw)),
+        ]
 
-    resolved_path = None
-    for c in candidates:
-        c_abs = os.path.abspath(c)
-        if os.path.exists(c_abs):
-            resolved_path = c_abs
-            break
+        resolved_path = None
+        for c in candidates:
+            c_abs = os.path.abspath(c)
+            if os.path.exists(c_abs):
+                resolved_path = c_abs
+                break
 
     if not resolved_path:
         print(f"Error: Model path not found: {model_path_setting}")
-        print(f"Searched in models_dir={models_dir} and module-root-relative paths")
+        print(f"Searched in fixed module models_dir={models_dir}")
         set_llm_status("error")
         write_error(f"Model path not found: {model_path_setting}")
         return None, model_path_setting

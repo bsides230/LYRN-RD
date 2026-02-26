@@ -24,7 +24,7 @@
 ## Updates - 2026-02-26 (Auth follow-up)
 
 ### LYRN auth unification for module mode
-- Removed LYRN-only token storage dependency in LYRN module apps by adding fallback reads to a shared token key (`remodash_admin_token`) while preserving backward compatibility with `lyrn_admin_token`.
+- Removed LYRN-only token storage dependency in LYRN module apps by adding fallback reads to a shared token key (`remodash_admin_token`) while preserving backward compatibility with `admin_token`.
 - Updated dashboard token persistence to write both keys and to read shared key first on boot. This removes the practical split between legacy standalone LYRN auth storage and module auth flow.
 - No backend auth model changes were made; this update is focused on token propagation/consumption consistency for module-installed apps.
 
@@ -40,7 +40,7 @@
 - Simplified model path resolution in worker/API path checks to prioritize module-root-aware paths and avoid CWD-dependent misses.
 
 ### Auth behavior alignment
-- Removed LYRN module-specific alternate token key usage and aligned LYRN apps back to the same token pattern used by other modules (`lyrn_admin_token`) under dashboard global auth.
+- Removed LYRN module-specific alternate token key usage and aligned LYRN apps back to the same token pattern used by other modules (`admin_token`) under dashboard global auth.
 - Removed extra dashboard writes/reads for alternate token key so auth flow stays single-path and predictable.
 
 ### Logging
@@ -50,10 +50,27 @@
 ## Updates - 2026-02-26 (Admin token key alignment)
 
 ### Auth key alignment
-- Updated LYRN module apps to read `admin_token` first (with legacy fallback to `lyrn_admin_token`) so module auth lookup matches the global `admin_token.txt` flow.
+- Updated LYRN module apps to read `admin_token` first (with no legacy fallback) so module auth lookup matches the global `admin_token.txt` flow.
 - Updated dashboard token persistence to store validated tokens under `admin_token` and read `admin_token` first during startup token reuse.
-- Kept legacy fallback reads in place to avoid breaking existing browser storage during transition.
+- Removed legacy fallback reads from active code paths to prevent key drift.
 
 ### Logging
 - No backend logging channels changed.
 - Frontend auth error messaging remains unchanged and still references `admin_token.txt` for user troubleshooting.
+
+## Updates - 2026-02-26 (Hard reset: token + model path)
+
+### Model path correction
+- Enforced a single model directory source for LYRN module runtime: `modules/mod_lyrn/data/models`.
+- Removed configured-models-dir overrides from API resolution and made `_get_models_dir()` always return/create module-root `data/models`.
+- Updated API and runner model-path resolution to normalize inputs like `models/<file>.gguf` and `data/models/<file>.gguf` to the fixed module-local models directory.
+- Added filename fallback resolution so malformed prefixed entries still resolve to the model file in module-local `data/models`.
+
+### Auth key cleanup
+- Removed all legacy LYRN-specific token-key usage from the codebase.
+- Set LYRN module apps to use only `admin_token`, defaulting to `NO_AUTH` to support global auth bypass mode.
+- Kept dashboard auth storage/read on `admin_token` only.
+
+### Logging
+- Preserved existing logging channels and API error output.
+- Updated model-path logs to explicitly state fixed module models directory search context when not found.

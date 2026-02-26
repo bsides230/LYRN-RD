@@ -118,10 +118,7 @@ class SettingsManager:
         if "paths" not in self.settings:
             self.settings["paths"] = {}
 
-        models_path = self.settings["paths"].get("models") or "data/models"
-        if not os.path.isabs(models_path):
-            models_path = os.path.join(SCRIPT_DIR, models_path)
-
+        models_path = os.path.join(SCRIPT_DIR, "data", "models")
         self.settings["paths"]["models"] = models_path
         os.makedirs(models_path, exist_ok=True)
 

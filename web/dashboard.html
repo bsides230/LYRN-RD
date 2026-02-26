@@ -2286,7 +2286,7 @@
             } catch(e) { console.error("Failed to check auth status", e); }
 
             // 2. Check LocalStorage
-            const storedToken = localStorage.getItem('admin_token') || localStorage.getItem('lyrn_admin_token');
+            const storedToken = localStorage.getItem('admin_token');
             if(storedToken) {
                 // Verify it
                 const valid = await verifyToken(storedToken);

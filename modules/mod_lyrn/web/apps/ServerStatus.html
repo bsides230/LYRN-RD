@@ -152,7 +152,7 @@
 
     <script>
         let coreUrl = localStorage.getItem('lyrn_core_url');
-        let authToken = (localStorage.getItem('admin_token') || localStorage.getItem('lyrn_admin_token')) || null;
+        let authToken = localStorage.getItem('admin_token') || 'NO_AUTH';
         let intervalId = null;
 
         // Parse Query Params
