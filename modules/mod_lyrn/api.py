@@ -584,6 +584,61 @@ async def worker_status():
     }
 
 
+def _resolve_model_path_logic(model_path_str: str) -> Optional[str]:
+    """
+    Replicates model_runner.py path resolution logic exactly.
+    Returns absolute path string if found, else None.
+    """
+    if not model_path_str:
+        return None
+
+    resolved_path = None
+
+    # Get models_dir from settings (should be absolute if SettingsManager loaded correctly)
+    models_dir_conf = _lyrn_settings.settings.get("paths", {}).get("models", "data/models")
+
+    # 1. Check absolute
+    if os.path.isabs(model_path_str) and os.path.exists(model_path_str):
+        resolved_path = model_path_str
+
+    # 2. Check relative to configured models dir (Smart Join)
+    if not resolved_path:
+        # Avoid double-joining if model_path_str already starts with models_dir
+        if models_dir_conf and model_path_str.startswith(models_dir_conf):
+             try:
+                clean_model_path = model_path_str
+                # Check this path. If relative, it must be relative to LYRN_AI_ROOT (CWD)
+                p = clean_model_path
+                if not os.path.isabs(p):
+                    p = os.path.abspath(os.path.join(str(LYRN_AI_ROOT), p))
+
+                if os.path.exists(p):
+                    resolved_path = p
+             except Exception: pass
+
+        # Fallback to simple join (Standard behavior or if smart join failed)
+        if not resolved_path:
+             p2 = os.path.join(models_dir_conf, model_path_str)
+             if not os.path.isabs(p2):
+                 p2 = os.path.abspath(os.path.join(str(LYRN_AI_ROOT), p2))
+             if os.path.exists(p2):
+                 resolved_path = p2
+
+    # 3. Check relative to CWD directly (LYRN_AI_ROOT)
+    if not resolved_path:
+        p = os.path.join(str(LYRN_AI_ROOT), model_path_str)
+        if os.path.exists(p):
+             resolved_path = os.path.abspath(p)
+
+    # 4. Check relative to SCRIPT_DIR (LYRN_AI_ROOT)
+    if not resolved_path:
+        p = os.path.join(str(LYRN_AI_ROOT), model_path_str)
+        if os.path.exists(p):
+             resolved_path = p
+
+    return resolved_path
+
+
 @router.post("/system/start_worker")
 async def start_worker():
     """Launches the LYRN model worker process.
@@ -610,18 +665,11 @@ async def start_worker():
     if not model_path_str:
         raise HTTPException(400, "No model_path set in active config. Save a config first.")
 
-    # Resolve relative path against LYRN_AI_ROOT (same as model_runner.py does with cwd)
-    resolved = Path(model_path_str) if Path(model_path_str).is_absolute() else LYRN_AI_ROOT / model_path_str
+    # Validate path using robust logic matching model_runner.py
+    resolved_path_str = _resolve_model_path_logic(model_path_str)
 
-    # Fallback: check inside configured models directory if simple join fails
-    if not resolved.exists():
-        models_dir_conf = _lyrn_settings.settings.get("paths", {}).get("models", "data/models")
-        models_dir_path = Path(models_dir_conf) if Path(models_dir_conf).is_absolute() else LYRN_AI_ROOT / models_dir_conf
-        resolved_alt = models_dir_path / model_path_str
-        if resolved_alt.exists():
-            resolved = resolved_alt
-
-    if not resolved.exists():
+    if not resolved_path_str:
+        print(f"[API ERROR] Model not found: {model_path_str}")
         raise HTTPException(404, f"Model file not found: {model_path_str}")
 
     try:
