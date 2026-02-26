@@ -72,7 +72,7 @@ class SettingsManager:
                 "dynamic_snapshots": "build_prompt/dynamic_snapshots",
                 "active_jobs": "build_prompt/active_jobs",
                 "deltas": "deltas",
-                "chat": "chat",
+                "chat": "mod_lyrn/data/chat",
                 "output": "output",
                 "keywords": "active_keywords",
                 "topics": "active_topics",
@@ -82,8 +82,8 @@ class SettingsManager:
                 "job_log": "automation/job_log.json",
                 "automation_flag_path": "global_flags/automation.txt",
                 "chunk_queue_path": "automation/chunk_queue.json",
-                "chat_dir": "chat",
-                "chat_parsed_dir": "chat_parsed",
+                "chat_dir": "mod_lyrn/data/chat",
+                "chat_parsed_dir": "mod_lyrn/data/chat_parsed",
                 "audit_dir": "automation/job_audit",
                 "metrics_logs": "metrics_logs"
             }
