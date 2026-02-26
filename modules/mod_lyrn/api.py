@@ -380,8 +380,33 @@ async def stop_chat():
 async def list_models():
     """Lists .gguf model files available in LYRN-AI's models directory."""
     models_dir = LYRN_AI_ROOT / "data" / "models"
+    try:
+        # Respect configured models directory if available
+        if _lyrn_available:
+             if not _lyrn_settings.settings:
+                _lyrn_settings.load_or_detect_first_boot()
+             conf_models = _lyrn_settings.settings.get("paths", {}).get("models")
+             if conf_models:
+                 # Check if absolute path or relative to ROOT
+                 p = Path(conf_models)
+                 if not p.is_absolute():
+                     p = LYRN_AI_ROOT / conf_models
+                 if p.exists():
+                     models_dir = p
+                 else:
+                     # Create if configured but missing
+                     try:
+                         p.mkdir(parents=True, exist_ok=True)
+                         models_dir = p
+                     except Exception: pass
+    except Exception as e:
+        print(f"[API ERROR] Failed to resolve models dir: {e}")
+
     if not models_dir.exists():
-        return []
+        try:
+            models_dir.mkdir(parents=True, exist_ok=True)
+        except Exception:
+            return []
     try:
         models = []
         for f in models_dir.glob("*.gguf"):
@@ -400,6 +425,19 @@ async def list_models():
 async def inspect_model(name: str):
     """Returns metadata about a specific model file."""
     models_dir = LYRN_AI_ROOT / "data" / "models"
+    try:
+        if _lyrn_available:
+             if not _lyrn_settings.settings:
+                _lyrn_settings.load_or_detect_first_boot()
+             conf_models = _lyrn_settings.settings.get("paths", {}).get("models")
+             if conf_models:
+                 p = Path(conf_models)
+                 if not p.is_absolute():
+                     p = LYRN_AI_ROOT / conf_models
+                 if p.exists():
+                     models_dir = p
+    except Exception: pass
+
     model_path = models_dir / name
     if not model_path.exists():
         raise HTTPException(404, "Model not found")
@@ -574,6 +612,15 @@ async def start_worker():
 
     # Resolve relative path against LYRN_AI_ROOT (same as model_runner.py does with cwd)
     resolved = Path(model_path_str) if Path(model_path_str).is_absolute() else LYRN_AI_ROOT / model_path_str
+
+    # Fallback: check inside configured models directory if simple join fails
+    if not resolved.exists():
+        models_dir_conf = _lyrn_settings.settings.get("paths", {}).get("models", "data/models")
+        models_dir_path = Path(models_dir_conf) if Path(models_dir_conf).is_absolute() else LYRN_AI_ROOT / models_dir_conf
+        resolved_alt = models_dir_path / model_path_str
+        if resolved_alt.exists():
+            resolved = resolved_alt
+
     if not resolved.exists():
         raise HTTPException(404, f"Model file not found: {model_path_str}")
 

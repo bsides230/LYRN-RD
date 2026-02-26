@@ -141,12 +141,33 @@ def attempt_load_model(settings_manager):
 
     # Check relative to configured models dir
     if not resolved_path:
-        p = os.path.join(models_dir, model_path_setting)
+        # Avoid double-joining if model_path_setting already includes the models_dir
+        # e.g., models_dir="data/models" and model_path="data/models/file.gguf"
+        clean_model_path = model_path_setting
+        if models_dir and model_path_setting.startswith(models_dir):
+             try:
+                # If path starts with the dir, use it as is (relative to root)
+                clean_model_path = model_path_setting
+             except Exception: pass
+        else:
+             # Otherwise join them
+             clean_model_path = os.path.join(models_dir, model_path_setting)
+
+        p = clean_model_path
         # If models_dir is relative, make it absolute to CWD
         if not os.path.isabs(p):
             p = os.path.abspath(p)
         if os.path.exists(p):
             resolved_path = p
+
+        # Fallback: if the "intelligent join" failed, try the simple join anyway
+        # just in case the model file IS actually in a subdir named that way
+        if not resolved_path:
+             p2 = os.path.join(models_dir, model_path_setting)
+             if not os.path.isabs(p2):
+                 p2 = os.path.abspath(p2)
+             if os.path.exists(p2):
+                 resolved_path = p2
 
     # Check relative to CWD directly (legacy behavior)
     if not resolved_path:
