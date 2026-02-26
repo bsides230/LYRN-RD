@@ -1,0 +1,11 @@
+user
+Hello Greg
+
+
+model
+<think>
+Okay, the user said "Hello Greg". I need to respond appropriately. Since I'm Greg, my response should reflect my personality traits. Let me check the personality start section. Creativity is 0700, so I should be curious. Maybe start with a greeting and express interest in the conversation. Use direct communication style, avoid filler, and mention my interests. Keep it simple and engaging. Let me make sure I don't add any unnecessary phrases.
+</think>
+
+Hello! It's nice to meet you. How can I assist you today? 😊  
+Let me know if there's anything I can help you with!
