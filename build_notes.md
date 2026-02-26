@@ -46,3 +46,14 @@
 ### Logging
 - Kept existing logging behavior and messages intact while adding path resolution consistency.
 - Added no new verbose logging noise; existing error output remains focused on missing/invalid model paths.
+
+## Updates - 2026-02-26 (Admin token key alignment)
+
+### Auth key alignment
+- Updated LYRN module apps to read `admin_token` first (with legacy fallback to `lyrn_admin_token`) so module auth lookup matches the global `admin_token.txt` flow.
+- Updated dashboard token persistence to store validated tokens under `admin_token` and read `admin_token` first during startup token reuse.
+- Kept legacy fallback reads in place to avoid breaking existing browser storage during transition.
+
+### Logging
+- No backend logging channels changed.
+- Frontend auth error messaging remains unchanged and still references `admin_token.txt` for user troubleshooting.
