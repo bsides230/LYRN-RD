@@ -300,7 +300,7 @@
 
     <script>
         let coreUrl = '/api/modules/mod_lyrn';
-        let authToken = localStorage.getItem('lyrn_admin_token') || null;
+        let authToken = (localStorage.getItem('remodash_admin_token') || localStorage.getItem('lyrn_admin_token')) || null;
         let pollInterval = null;
         let isRunning = false;
         let presets = {};

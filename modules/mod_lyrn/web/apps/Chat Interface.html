@@ -329,7 +329,7 @@
     };
 
     let isProcessing = false;
-    let authToken = localStorage.getItem('lyrn_admin_token') || null;
+    let authToken = (localStorage.getItem('remodash_admin_token') || localStorage.getItem('lyrn_admin_token')) || null;
 
     // Command History State
     let inputHistory = [];

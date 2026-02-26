@@ -2274,6 +2274,7 @@
                     if(status.required === false) {
                         authToken = "NO_AUTH";
                         localStorage.setItem('lyrn_admin_token', authToken);
+                        localStorage.setItem('remodash_admin_token', authToken);
                         broadcastToken();
                         hasCheckedAuth = true;
                         loadGlobalSettings();
@@ -2286,7 +2287,7 @@
             } catch(e) { console.error("Failed to check auth status", e); }
 
             // 2. Check LocalStorage
-            const storedToken = localStorage.getItem('lyrn_admin_token');
+            const storedToken = localStorage.getItem('remodash_admin_token') || localStorage.getItem('lyrn_admin_token');
             if(storedToken) {
                 // Verify it
                 const valid = await verifyToken(storedToken);
@@ -2338,6 +2339,7 @@
                 if(save.checked) {
                     if(confirm("Are you sure you want to save this token? Only do this on a trusted device.")) {
                         localStorage.setItem('lyrn_admin_token', token);
+                        localStorage.setItem('remodash_admin_token', token);
                     }
                 }
 

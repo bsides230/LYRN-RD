@@ -20,3 +20,14 @@
 - Preserved and clarified existing logging surfaces (`[mod_lyrn]`, `[Runner]`, `[API DEBUG]`) while changing only path resolution mechanics.
 - Added clearer scheduler watcher import failure log context to print the module root path when import bootstrap fails.
 - No logging channels were removed; path-related diagnostics remain intact for troubleshooting module installs.
+
+## Updates - 2026-02-26 (Auth follow-up)
+
+### LYRN auth unification for module mode
+- Removed LYRN-only token storage dependency in LYRN module apps by adding fallback reads to a shared token key (`remodash_admin_token`) while preserving backward compatibility with `lyrn_admin_token`.
+- Updated dashboard token persistence to write both keys and to read shared key first on boot. This removes the practical split between legacy standalone LYRN auth storage and module auth flow.
+- No backend auth model changes were made; this update is focused on token propagation/consumption consistency for module-installed apps.
+
+### Logging
+- No logging channels were removed.
+- Existing frontend error paths and status logs remain unchanged; only token-source lookup/persistence behavior was updated.
