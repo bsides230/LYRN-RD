@@ -126,7 +126,7 @@ def main():
         "analysis": "thinking_process"
     }
 
-    chat_dir = settings.get("paths", {}).get("chat", "chat")
+    chat_dir = settings.get("paths", {}).get("chat", "mod_lyrn/data/chat")
     chat_manager = ChatManager(chat_dir, settings_manager, role_mappings)
 
     # 2. Load Model

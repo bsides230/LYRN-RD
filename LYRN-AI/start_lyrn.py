@@ -201,20 +201,22 @@ role_mappings = {
     "analysis": "thinking_process"
 }
 chat_manager = ChatManager(
-    settings_manager.settings.get("paths", {}).get("chat", "chat/"),
+    settings_manager.settings.get("paths", {}).get("chat", "mod_lyrn/data/chat"),
     settings_manager,
     role_mappings
 )
 
 # --- Helper Functions ---
-def trigger_chat_generation(message: str, folder: str = "chat"):
+def trigger_chat_generation(message: str, folder: str = None):
     """Creates a chat file and triggers the worker."""
+    folder = folder or settings_manager.settings.get("paths", {}).get("chat", "mod_lyrn/data/chat")
+    folder_path = Path(folder)
     timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-    filename = f"{folder}/{folder}_{timestamp}.txt"
-    filepath = os.path.abspath(filename)
+    filename = f"chat_{timestamp}.txt"
+    filepath = str((folder_path / filename).resolve())
 
     # Ensure directory
-    os.makedirs(folder, exist_ok=True)
+    folder_path.mkdir(parents=True, exist_ok=True)
 
     # Write User Message
     with open(filepath, "w", encoding="utf-8") as f:
@@ -766,7 +768,7 @@ async def get_chat_history():
 async def clear_chat_history():
     """Clears all chat history files."""
     try:
-        chat_dir = Path(settings_manager.settings.get("paths", {}).get("chat", "chat/"))
+        chat_dir = Path(settings_manager.settings.get("paths", {}).get("chat", "mod_lyrn/data/chat"))
         if chat_dir.exists():
             for f in chat_dir.glob("*.txt"):
                 try:
@@ -783,7 +785,7 @@ async def delete_chat_file(filename: str):
     try:
         # Sanitize filename to prevent directory traversal
         filename = os.path.basename(filename)
-        chat_dir = Path(settings_manager.settings.get("paths", {}).get("chat", "chat/"))
+        chat_dir = Path(settings_manager.settings.get("paths", {}).get("chat", "mod_lyrn/data/chat"))
         file_path = chat_dir / filename
 
         if not file_path.exists():
