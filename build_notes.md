@@ -74,3 +74,17 @@
 ### Logging
 - Preserved existing logging channels and API error output.
 - Updated model-path logs to explicitly state fixed module models directory search context when not found.
+
+## Updates - 2026-02-26 (mod_lyrn path audit: chat routes)
+
+### Module path fixes
+- Audited the `mod_lyrn` module app button/link route usage, then corrected stale chat frontend API paths in `Chat Interface.html` that still used legacy `/api/...` suffixes after the module base path (`/api/modules/mod_lyrn`).
+- Updated chat settings/history/stop/delete calls to use module-router-native endpoints (`/config`, `/chat/stop`, `/chat/{filename}`) so button actions map directly to routes defined by `modules/mod_lyrn/api.py`.
+- Added missing backend delete endpoints to match existing chat UI actions:
+  - `DELETE /api/modules/mod_lyrn/chat/{filename}` for deleting one chat file.
+  - `DELETE /api/modules/mod_lyrn/chat` for clearing all chat files under `mod_lyrn/data/chat`.
+- This aligns chat deletion behavior with the module-local chat directory (`modules/mod_lyrn/data/chat`) and removes broken-path 404 behavior from delete/clear chat controls.
+
+### Logging
+- Preserved existing logging style and channels in `mod_lyrn` (`[mod_lyrn]`, `[API DEBUG]`, etc.).
+- Added no noisy new log streams; path fixes are endpoint-level and retain existing error propagation through HTTP responses.

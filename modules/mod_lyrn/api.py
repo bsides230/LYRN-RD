@@ -219,6 +219,40 @@ async def get_chat_file(filename: str):
         raise HTTPException(500, str(e))
 
 
+@router.delete("/chat/{filename}")
+async def delete_chat_file(filename: str):
+    """Deletes a specific chat file."""
+    if not _lyrn_available:
+        raise HTTPException(503, "LYRN-AI not available")
+    try:
+        file_path = CHAT_DIR / filename
+        if not file_path.exists() or not file_path.is_file():
+            raise HTTPException(404, "Chat file not found")
+        file_path.unlink()
+        return {"success": True, "deleted": filename}
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(500, str(e))
+
+
+@router.delete("/chat")
+async def clear_chat_history():
+    """Deletes all chat files in the module chat directory."""
+    if not _lyrn_available:
+        raise HTTPException(503, "LYRN-AI not available")
+    try:
+        CHAT_DIR.mkdir(parents=True, exist_ok=True)
+        deleted = 0
+        for file_path in CHAT_DIR.glob("*.txt"):
+            if file_path.is_file():
+                file_path.unlink()
+                deleted += 1
+        return {"success": True, "deleted": deleted}
+    except Exception as e:
+        raise HTTPException(500, str(e))
+
+
 def trigger_chat_generation(message: str, folder: str = "chat"):
     """Creates a chat file and triggers the worker."""
     timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S_%f")

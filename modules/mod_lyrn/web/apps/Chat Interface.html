@@ -447,7 +447,7 @@
             // Also load settings to apply "hide-thinking" if needed
             const base = '/api/modules/mod_lyrn';
             try {
-                const confRes = await fetch(base + '/api/config', {
+                const confRes = await fetch(base + '/config', {
                     headers: authToken ? { 'X-Token': authToken } : {}
                 });
                 if(confRes.ok) {
@@ -516,7 +516,7 @@
         // Fetch current settings
         try {
             const base = '/api/modules/mod_lyrn'; // Get base URL
-            const res = await fetch(base + '/api/config', {
+            const res = await fetch(base + '/config', {
                 headers: authToken ? { 'X-Token': authToken } : {}
             });
             if(res.ok) {
@@ -550,7 +550,7 @@
             const base = '/api/modules/mod_lyrn';
 
             // First get existing settings so we don't overwrite other things
-            const getRes = await fetch(base + '/api/config', {
+            const getRes = await fetch(base + '/config', {
                 headers: authToken ? { 'X-Token': authToken } : {}
             });
             let currentSettings = {};
@@ -564,7 +564,7 @@
             currentSettings.chat_history_length = parseInt(document.getElementById('set-history-limit').value);
             currentSettings.show_thinking = document.getElementById('set-show-thinking').checked;
 
-            const postRes = await fetch(base + '/api/config', {
+            const postRes = await fetch(base + '/config', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -706,7 +706,7 @@
     async function stopGeneration() {
         try {
             const base = '/api/modules/mod_lyrn';
-            await fetch(base + '/api/chat/stop', {
+            await fetch(base + '/chat/stop', {
                 method: 'POST',
                 headers: authToken ? { 'X-Token': authToken } : {}
             });
@@ -802,7 +802,7 @@
         if(!confirm("Delete this message pair?")) return;
         try {
             const base = '/api/modules/mod_lyrn';
-            const res = await fetch(base + `/api/chat/${filename}`, {
+            const res = await fetch(base + `/chat/${filename}`, {
                 method: 'DELETE',
                 headers: authToken ? { 'X-Token': authToken } : {}
             });
@@ -852,7 +852,7 @@
         // 2. Delete
         try {
             const base = '/api/modules/mod_lyrn';
-            const res = await fetch(base + `/api/chat/${filename}`, {
+            const res = await fetch(base + `/chat/${filename}`, {
                 method: 'DELETE',
                 headers: authToken ? { 'X-Token': authToken } : {}
             });
