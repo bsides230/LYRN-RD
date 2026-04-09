@@ -95,7 +95,7 @@
            ========================================= */
         #desktop-area { position: absolute; top: 32px; left: 0; right: 0; bottom: 0; z-index: 1; pointer-events: none; }
 
-        .lyrn-window {
+        .window {
             pointer-events: auto;
             position: absolute; background: var(--bg-panel); border: 1px solid var(--border-color);
             display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,0.6);
@@ -108,9 +108,9 @@
         }
         @keyframes openWin { to { opacity: 1; transform: scale(1); } }
 
-        .lyrn-window.active { border-color: var(--brand-color); box-shadow: 0 25px 70px rgba(0,0,0,0.7), 0 0 15px var(--brand-color-dim); }
-        .lyrn-window.always-on-top { z-index: 9999 !important; border: 1px solid var(--brand-color); box-shadow: 0 0 0 1px var(--brand-color); }
-        .lyrn-window.maximized {
+        .window.active { border-color: var(--brand-color); box-shadow: 0 25px 70px rgba(0,0,0,0.7), 0 0 15px var(--brand-color-dim); }
+        .window.always-on-top { z-index: 9999 !important; border: 1px solid var(--brand-color); box-shadow: 0 0 0 1px var(--brand-color); }
+        .window.maximized {
             transition: width 0.2s, height 0.2s, left 0.2s, top 0.2s;
             top: 0 !important;
             left: 0 !important;
@@ -155,7 +155,7 @@
         .window-content { flex: 1; position: relative; background: var(--bg-core); overflow: hidden; }
         iframe { width: 100%; height: 100%; border: none; }
         .iframe-shield { position: absolute; top:0; left:0; width:100%; height:100%; z-index:10; display:none; }
-        .lyrn-window.is-dragging .iframe-shield, .lyrn-window.is-resizing .iframe-shield { display: block; }
+        .window.is-dragging .iframe-shield, .window.is-resizing .iframe-shield { display: block; }
 
         .resize-handle {
             position: absolute; bottom: 0; right: 0; width: 25px; height: 25px;
@@ -167,7 +167,7 @@
             width: 8px; height: 8px; border-right: 2px solid var(--brand-color); border-bottom: 2px solid var(--brand-color);
             border-radius: 0 0 2px 0;
         }
-        .lyrn-window:hover .resize-handle { opacity: 1; }
+        .window:hover .resize-handle { opacity: 1; }
 
         /* New Mobile Resize Handle */
         .mobile-resize-handle {
@@ -301,17 +301,17 @@
         /* =========================================
            OVERLAY DOCK MODE
            ========================================= */
-        #floating-dock.lyrn-overlay-mode {
+        #floating-dock.overlay-mode {
             z-index: 25000;
         }
 
-        #floating-dock.lyrn-overlay-mode #dock-handle {
+        #floating-dock.overlay-mode #dock-handle {
             background: #b91c1c;
             border-color: #ef4444;
             cursor: pointer;
         }
 
-        #floating-dock.lyrn-overlay-mode #dock-handle .handle-bar {
+        #floating-dock.overlay-mode #dock-handle .handle-bar {
             display: none;
         }
 
@@ -582,7 +582,7 @@
                 background: rgba(0,0,0,0.2);
             }
 
-            .lyrn-window {
+            .window {
                 /* Force Relative Stack Behavior */
                 position: relative !important;
                 top: auto !important;
@@ -1000,7 +1000,7 @@
         /* =========================================================================
            CONFIG & STATE
            ========================================================================= */
-        const APP_CONFIG = { name: 'RemoDash', settingsKey: 'lyrn-settings', defaultBrandColor: '#1ea096' };
+        const APP_CONFIG = { name: 'RemoDash', settingsKey: 'remodash-settings', defaultBrandColor: '#1ea096' };
         let CORE_MODULES = [];
         let MODULE_REGISTRY = [];
         let THEME_PRESETS = {};
@@ -1654,7 +1654,7 @@
             handle.innerHTML = '<span class="overlay-close-label">close</span>';
 
             // Apply overlay CSS class and ensure dock is visible
-            dock.classList.add('lyrn-overlay-mode');
+            dock.classList.add('overlay-mode');
             dock.classList.remove('dock-collapsed');
 
             isInOverlayMode = true;
@@ -1665,7 +1665,7 @@
             const dock = document.getElementById('floating-dock');
             const handle = document.getElementById('dock-handle');
 
-            dock.classList.remove('lyrn-overlay-mode');
+            dock.classList.remove('overlay-mode');
             handle.innerHTML = '<div class="handle-bar"></div>';
             isInOverlayMode = false;
             renderDock();
@@ -1679,7 +1679,7 @@
 
             const area = document.getElementById('desktop-area');
             const win = document.createElement('div');
-            win.className = 'lyrn-window active';
+            win.className = 'window active';
             win.id = instanceId;
             win.style.zIndex = ++zIndexCounter;
 
@@ -1695,7 +1695,7 @@
             win.style.height = startH;
 
             // Offset based on total windows
-            const totalWins = document.querySelectorAll('.lyrn-window').length;
+            const totalWins = document.querySelectorAll('.window').length;
             const offset = (totalWins * 30) + 50;
             if(!isMobileWidth && !options.center) {
                  win.style.left = isTouch ? '5%' : offset + 'px';
@@ -1951,7 +1951,7 @@
         }
 
         function resetWindowPositions() {
-            const wins = document.querySelectorAll('.lyrn-window');
+            const wins = document.querySelectorAll('.window');
             if (wins.length === 0) return;
 
             const area = document.getElementById('desktop-area');
@@ -2054,7 +2054,7 @@
         }
 
         function toggleModuleActive(modId, active) { if(active) { if(!appSettings.activeModules.includes(modId)) appSettings.activeModules.push(modId); } else { appSettings.activeModules = appSettings.activeModules.filter(m => m !== modId); } saveSettings(); renderDock(); }
-        function toggleMaximize(btn) { const win = btn.closest('.lyrn-window'); if(win.classList.contains('maximized')) { win.classList.remove('maximized'); win.style.cssText = win.dataset.cache || ''; } else { win.dataset.cache = win.style.cssText; win.classList.add('maximized'); win.style.top = '32px'; win.style.left = '0'; win.style.width = '100%'; win.style.height = 'calc(100% - 32px)'; } }
+        function toggleMaximize(btn) { const win = btn.closest('.window'); if(win.classList.contains('maximized')) { win.classList.remove('maximized'); win.style.cssText = win.dataset.cache || ''; } else { win.dataset.cache = win.style.cssText; win.classList.add('maximized'); win.style.top = '32px'; win.style.left = '0'; win.style.width = '100%'; win.style.height = 'calc(100% - 32px)'; } }
         function saveSettings() { localStorage.setItem(APP_CONFIG.settingsKey, JSON.stringify(appSettings)); }
         function loadSettings() {
             const s = localStorage.getItem(APP_CONFIG.settingsKey);
@@ -2186,10 +2186,10 @@
 
         function checkConnection() {
             // Restore checkbox state
-            const hidden = localStorage.getItem('lyrn-conn-hidden');
+            const hidden = localStorage.getItem('remodash-conn-hidden');
             document.getElementById('chk-no-startup-conn').checked = (hidden === 'true');
 
-            const stored = localStorage.getItem('lyrn_core_url');
+            const stored = localStorage.getItem('remodash_core_url');
 
             // If we have a stored URL, try to use it regardless
             if (stored) {
@@ -2209,7 +2209,7 @@
         }
 
         function openConnectionPopup() {
-            const stored = localStorage.getItem('lyrn_core_url');
+            const stored = localStorage.getItem('remodash_core_url');
             if(stored) document.getElementById('inp-core-url').value = stored;
             document.getElementById('connection-popup').style.display = 'flex';
             document.getElementById('settings-popup').classList.remove('show');
@@ -2220,7 +2220,7 @@
         }
 
         function toggleStartupConn(isChecked) {
-            localStorage.setItem('lyrn-conn-hidden', isChecked);
+            localStorage.setItem('remodash-conn-hidden', isChecked);
         }
 
         async function testAndSaveConnection() {
@@ -2238,7 +2238,7 @@
                 const res = await fetch(url + '/health');
                 const data = await res.json();
                 if (data.status === 'ok') {
-                    localStorage.setItem('lyrn_core_url', url);
+                    localStorage.setItem('remodash_core_url', url);
                     coreUrl = url;
                     document.getElementById('connection-popup').style.display = 'none';
 
@@ -2580,7 +2580,7 @@
 
         /* Welcome Popup Logic */
         function checkWelcome() {
-            const hidden = localStorage.getItem('lyrn-welcome-hidden');
+            const hidden = localStorage.getItem('remodash-welcome-hidden');
             document.getElementById('chk-hide-welcome').checked = (hidden === 'true');
             if(hidden !== 'true') openWelcome();
         }
@@ -2596,7 +2596,7 @@
             document.getElementById('welcome-popup').style.display = 'none';
         }
         function toggleHideWelcome(isChecked) {
-            localStorage.setItem('lyrn-welcome-hidden', isChecked);
+            localStorage.setItem('remodash-welcome-hidden', isChecked);
         }
 
         // Server Config Logic
