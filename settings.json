@@ -3,7 +3,8 @@
     "allowed_origins": [],
     "git_repos": [],
     "git_root_mode": "manual",
-    "git_root_path": "C:\\Users\\matta\\documents\\github\\repos"
+    "git_root_path": "C:\\Users\\matta\\documents\\github\\repos",
+    "terminal_shell": "/bin/bash"
   },
   "ui_settings": {
     "font_size": 12,
